@@ -32,12 +32,12 @@ export function Guides() {
 
         <Tabs defaultValue={GUIDES[0].id} className="mt-14 grid gap-10 lg:grid-cols-[19rem_1fr] lg:gap-16">
           <TabsList className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
-            <TabsHighlight className="absolute inset-0 z-0 rounded-2xl bg-ink shadow-xl shadow-ink/20">
+            <TabsHighlight className="absolute inset-0 z-0 rounded-2xl bg-blush shadow-lg shadow-ink/10">
               {GUIDES.map((g, i) => (
                 <TabsHighlightItem key={g.id} value={g.id} className="shrink-0 lg:shrink">
                   <TabsTrigger
                     value={g.id}
-                    className="relative z-10 flex w-full cursor-pointer items-center gap-4 rounded-2xl px-5 py-4 text-left text-ink/65 transition-colors data-[state=active]:text-cream"
+                    className="relative z-10 flex w-full cursor-pointer items-center gap-4 rounded-2xl px-5 py-4 text-left text-ink/75 transition-colors data-[state=active]:text-ink"
                   >
                     <span className="font-display text-lg italic opacity-60">0{i + 1}</span>
                     <span className="font-display text-2xl whitespace-nowrap">{g.name}</span>

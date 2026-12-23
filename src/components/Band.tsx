@@ -23,7 +23,7 @@ export function Band() {
   const word = 'SLOW LIVING · SLOW BREWING · SLOW LIVING · SLOW BREWING · '
 
   return (
-    <section ref={ref} aria-label="Brewsome motto" className="relative grid min-h-[34rem] place-items-center overflow-hidden bg-ink py-24">
+    <section ref={ref} aria-label="Brewsome motto" className="relative grid min-h-[34rem] place-items-center overflow-hidden bg-blush py-24">
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {BEANS.map((b, i) => (
           <Parallax key={i} speed={b.sp} className="absolute" style={{ left: b.l, top: b.t }}>
@@ -48,7 +48,7 @@ export function Band() {
           <p className="font-display text-[clamp(3rem,9vw,7rem)] font-medium leading-[.98] tracking-tight">
             Slow living.
             <br />
-            <em className="text-brass-soft">Slow brewing.</em>
+            <em className="text-brass">Slow brewing.</em>
           </p>
         </Effect>
       </Parallax>

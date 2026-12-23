@@ -4,6 +4,7 @@ import { Hero } from './components/Hero'
 import { Marquee } from './components/Marquee'
 import { Guides } from './components/Guides'
 import { Tools } from './components/Tools'
+import { Grind } from './components/Grind'
 import { Feed } from './components/Feed'
 import { Band } from './components/Band'
 import { About } from './components/About'
@@ -17,6 +18,7 @@ export default function App() {
         <Hero />
         <Marquee />
         <Guides />
+        <Grind />
         <Tools />
         <Feed />
         <Band />
