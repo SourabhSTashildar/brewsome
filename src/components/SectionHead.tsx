@@ -1,23 +1,8 @@
-import { Effect } from '@animate-ui/react/primitives/effects/effect'
-
-type Props = { eyebrow: string; title: string; sub?: string; className?: string }
-
-export function SectionHead({ eyebrow, title, sub, className = '' }: Props) {
+export function SectionHead({ title, sub, className = '' }: { title: string; sub?: string; className?: string }) {
   return (
     <div className={className}>
-      <Effect fade blur slide={{ direction: 'up', offset: 14 }} inView inViewOnce>
-        <p className="eyebrow">{eyebrow}</p>
-      </Effect>
-      <Effect fade blur slide={{ direction: 'up', offset: 28 }} delay={120} inView inViewOnce>
-        <h2 className={`mt-4 font-display text-[clamp(2.4rem,6vw,4.6rem)] font-medium leading-[1] tracking-tight text-ink`}>
-          {title}
-        </h2>
-      </Effect>
-      {sub && (
-        <Effect fade blur slide={{ direction: 'up', offset: 20 }} delay={240} inView inViewOnce>
-          <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-mocha">{sub}</p>
-        </Effect>
-      )}
+      <h2 className="settle origin-left whitespace-pre-line text-[clamp(2.6rem,6.4vw,5.25rem)] leading-[.98] tracking-[-.015em]">{title}</h2>
+      {sub && <p className="mt-5 max-w-[50ch] text-lg leading-relaxed text-ink/80 sm:text-xl">{sub}</p>}
     </div>
   )
 }

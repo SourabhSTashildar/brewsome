@@ -22,7 +22,27 @@ from an IPFS gateway path (`/ipfs/<cid>/`) and from Unstoppable's file uploader,
 ## Update the feed
 
 Save the image into `public/` (named `img-NN.jpg`) and add a line to `FEED` in `src/data.ts` (newest first).
-Brew guides and timer steps live in the same file. Rebuild and redeploy to both targets.
+Add `landscape: true` for a wide picture. Rebuild and redeploy to both targets.
+
+## Update recipes and grinders
+
+- `src/classics.ts`: well-known recipes by other people, each with its source link. Keep the published numbers, write the steps in your own words, and set `estimated` when the source gives no click count.
+- `src/recipes.ts`: our own recipes, with its amounts, steps, timings and notes. The page, the guided timer and the drawings all read from it.
+- `src/grinders.ts`: each grinder's scale. To add a hand grinder, give the microns per click. For a dial, give the grind size in microns at its first and last marks. The picker, the translator and the recipes pick it up from there.
+
+A recipe can be shared as a link: `/?brew=aeropress&amount=220&ratio=14`. A visitor's setup and brew diary stay in their own browser (`localStorage`).
+
+## Postcards
+
+`src/postcard/` draws a brew and an optional photo onto a canvas, sized for an Instagram story (1080x1920) or post (1080x1350).
+Everything happens on the visitor's device: photos are never uploaded, and finished cards are kept in the browser's IndexedDB.
+Sharing uses the system share sheet. A website cannot tag an account by itself, so the handle is printed on the card and put in the copied caption.
+
+## App and offline use
+
+`npm run build` ends with `scripts/finish.mjs`. It writes the first screen into `index.html`, so it shows before any JavaScript loads,
+and generates `sw.js` with the list of files to keep offline. The service worker only runs in the built site, not in `npm run dev`.
+If the design changes, retake `public/share.png`, `shot-phone.jpg` and `shot-wide.jpg` (the last two appear in the install prompt).
 
 ## Deploy: web2 (Firebase Hosting)
 
@@ -53,7 +73,7 @@ the new files. Tap "Check CID availability" or retry if it shows a download scre
 
 ## Repository layout
 
-- `src/`: React app (`components/` for sections, `data.ts` for editable content)
-- `public/`: Instagram feed images and favicon
+- `src/`: React app (`components/` for sections, `data.ts`, `recipes.ts` and `grinders.ts` for editable content)
+- `public/`: Instagram feed images, icons and `share.png`, the picture shown when a link is shared
 - `legacy-static/`: the earlier plain HTML version, kept for reference
 - `firebase.json`, `.firebaserc`: Firebase Hosting config

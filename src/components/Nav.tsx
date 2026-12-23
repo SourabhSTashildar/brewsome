@@ -1,55 +1,67 @@
-import { ScrollProgress, ScrollProgressProvider } from '@animate-ui/react/primitives/scroll-progress'
-import { Magnetic } from '@animate-ui/react/primitives/effects/magnetic'
+import { useEffect, useState } from 'react'
+import { BookOpen, Coffee, Image, Settings2, Smile } from 'lucide-react'
 import { Bean } from './Bean'
 import { INSTAGRAM } from '../data'
 
 const LINKS = [
-  ['Guides', '#guides'],
-  ['Grind', '#grind'],
-  ['Tools', '#tools'],
-  ['Feed', '#feed'],
-  ['About', '#about'],
-]
+  ['Brew', '#brew', Coffee],
+  ['Recipes', '#recipes', BookOpen],
+  ['Taste', '#taste', Smile],
+  ['Postcard', '#postcard', Image],
+  ['Grind', '#grind', Settings2],
+] as const
 
-export function Nav() {
+/** Which section fills the middle of the screen. */
+function useActive(ready: boolean) {
+  const [active, setActive] = useState('')
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (all) => all.forEach((e) => setActive((a) => (e.isIntersecting ? `#${e.target.id}` : a === `#${e.target.id}` ? '' : a))),
+      { rootMargin: '-45% 0px -54% 0px' },
+    )
+    LINKS.forEach(([, href]) => {
+      const el = document.querySelector(href)
+      if (el) io.observe(el)
+    })
+    return () => io.disconnect()
+  }, [ready])
+  return active
+}
+
+export function Nav({ ready }: { ready: boolean }) {
+  const active = useActive(ready)
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-brass/15 bg-paper/90 backdrop-blur-xl">
-      <ScrollProgressProvider global direction="horizontal">
-        <ScrollProgress mode="scaleX" className="absolute inset-x-0 top-0 h-[2px] origin-left bg-brass" />
-      </ScrollProgressProvider>
-
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <a href="#top" className="flex items-center gap-2.5" aria-label="Brewsome home">
-          <Bean className="size-6 text-brass" />
-          <span className="font-display text-2xl italic tracking-wide">brewsome</span>
-        </a>
-
-        <nav className="flex items-center gap-6 text-[.8rem] uppercase tracking-[.18em] text-ink/75 sm:gap-9">
-          {LINKS.map(([label, href]) => (
-            <a key={href} href={href} className="hidden transition-colors hover:text-brass sm:block">
-              {label}
-            </a>
-          ))}
-          <Magnetic strength={0.35} range={90} className="inline-block">
-            <a
-              href={INSTAGRAM}
-              target="_blank"
-              rel="noopener"
-              className="inline-block rounded-full border border-brass/60 px-5 py-2 text-brass transition-colors hover:bg-brass hover:text-paper"
-            >
-              Follow
-            </a>
-          </Magnetic>
-        </nav>
-      </div>
-
-      <nav aria-label="Sections" className="flex justify-between border-t border-brass/15 px-5 text-[.7rem] uppercase tracking-[.16em] text-ink/75 sm:hidden">
-        {LINKS.map(([label, href]) => (
-          <a key={href} href={href} className="py-2.5">
-            {label}
+    <>
+      <header className="fixed inset-x-0 top-0 z-50 bg-milk pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:h-16">
+          <a href="#top" className="flex min-h-11 items-center gap-2" aria-label="Brewsome home">
+            <Bean className="size-6 text-coffee" />
+            <span className="font-display text-2xl">brewsome</span>
           </a>
-        ))}
+          <nav aria-label="Main" className="hidden items-center gap-8 font-semibold lg:flex">
+            {LINKS.map(([label, href]) => (
+              <a key={href} href={href} aria-current={active === href ? 'true' : undefined} className={`min-w-11 py-2.5 text-center decoration-marigold decoration-[3px] underline-offset-8 hover:underline ${active === href ? 'underline' : ''}`}>{label}</a>
+            ))}
+          </nav>
+          <a href={INSTAGRAM} target="_blank" rel="noopener" aria-label="Follow Brewsome on Instagram" className="btn btn-ink !min-h-11 !rounded-xl !px-4 text-sm">Follow</a>
+        </div>
+        <span aria-hidden="true" className="progress absolute inset-x-0 bottom-0 h-[3px] origin-left bg-marigold" />
+      </header>
+
+      {/* Phones and tablets: tabs within reach of a thumb, like an app. */}
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/15 bg-milk pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <div className="mx-auto grid h-15 max-w-xl grid-cols-5">
+          {LINKS.map(([label, href, Icon]) => {
+            const on = active === href
+            return (
+              <a key={href} href={href} aria-current={on ? 'true' : undefined} className="flex flex-col items-center justify-center gap-0.5 text-[.8rem] font-semibold">
+                <span className={`grid h-7 w-12 place-items-center rounded-full ${on ? 'bg-marigold' : ''}`}><Icon size={21} strokeWidth={on ? 2.4 : 2} aria-hidden="true" /></span>
+                {label}
+              </a>
+            )
+          })}
+        </div>
       </nav>
-    </header>
+    </>
   )
 }

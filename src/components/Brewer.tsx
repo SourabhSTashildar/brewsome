@@ -1,0 +1,276 @@
+import { useId, type ReactNode } from 'react'
+import type { BrewState, MethodId } from '../recipes'
+
+const INK = '#35211a'
+const GLASS = 'rgba(255,253,248,.55)'
+const BREW = '#6b3a22'
+const SLURRY = '#8a5636'
+const WATER = '#bcdcf0'
+const STEEL = '#d9dad4'
+const line = { stroke: INK, strokeWidth: 3.5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const
+
+type Parts = { s: BrewState; id: string }
+
+/** Everything inside `shape` below `top` is filled with liquid. */
+function Fill({ id, shape, top, bottom, color = BREW, children }: { id: string; shape: string; top: number; bottom: number; color?: string; children?: ReactNode }) {
+  return (
+    <>
+      <clipPath id={id}>
+        <path d={shape} />
+      </clipPath>
+      <path d={shape} fill={GLASS} />
+      <g clipPath={`url(#${id})`}>
+        <rect x="0" y={top} width="400" height={Math.max(0, bottom - top)} fill={color} />
+        {children}
+      </g>
+    </>
+  )
+}
+
+const Stream = ({ x = 200, from, to, color = BREW, w }: { x?: number; from: number; to: number; color?: string; w: number }) => (
+  <rect x={x - w / 2} y={from} width={w} height={Math.max(0, to - from)} rx={w / 2} fill={color} />
+)
+
+/** Water, falling from the kettle's spout. */
+const Pour = ({ to }: { to: number }) => (
+  <>
+    <rect x="196" y="-34" width="8" height={34 + Math.max(0, to)} rx="4" fill={WATER} />
+    <rect x="198" y="-30" width="2.5" height={26 + Math.max(0, to)} rx="1.2" fill="#fff" opacity=".75" className="animate-flow" />
+  </>
+)
+
+/** Gooseneck kettle, after the one in the reels. Tips in to pour and lifts away to wait. */
+const Kettle = ({ pouring }: { pouring: boolean }) => (
+  <g style={{ transform: pouring ? 'none' : 'translate(46px, -26px) rotate(9deg)', transformOrigin: '380px -20px', transition: 'transform .6s cubic-bezier(.3, .8, .3, 1)' }}>
+    <path d="M356 22C286 26 304-84 246-88q-38-2-46 50" fill="none" stroke={INK} strokeWidth="19" strokeLinecap="round" />
+    <path d="M356 22C286 26 304-84 246-88q-38-2-46 50" fill="none" stroke="#5d524b" strokeWidth="12" strokeLinecap="round" />
+    <path d="M346-76h92l22 128H330z" fill="#5d524b" {...line} />
+    <path d="M362-64l-12 100" stroke="#fffdf8" strokeWidth="5" strokeLinecap="round" opacity=".28" />
+    <path d="M352-76q40-22 80 0z" fill={INK} {...line} />
+    <circle cx="392" cy="-94" r="8" fill={INK} />
+    <path d="M438-62q56-6 50 48-4 36-34 40" fill="none" {...line} strokeWidth="12" />
+  </g>
+)
+
+function PourOver({ s, id }: Parts) {
+  const paper = 'M88 92q18-9 37 0t37 0 37 0 37 0 37 0 39 0L222 268h-44z'
+  const inside = 'M99 112h202L220 262h-40z'
+  const flask = 'M160 306v18c0 16-68 100-68 132q0 20 20 20h176q20 0 20-20c0-32-68-116-68-132v-18z'
+  const held = Math.max(0, s.poured - s.out)
+  const bed = 224
+  const slurry = bed - Math.min(1, held * 2.1) * 92
+  const coffee = 474 - s.out * 112
+  const wide = (y: number) => ((262 - y) / 150) * 81 + 20
+  return (
+    <>
+      <Fill id={`${id}a`} shape={flask} top={coffee} bottom={480} />
+      {s.out > 0 && s.out < 1 && <Stream from={292} to={coffee} w={4.5} />}
+      {s.out > 0.03 && <ellipse cx="200" cy={coffee} rx={Math.min(104, 44 + (coffee - 324) * 0.46)} ry="5" fill={SLURRY} />}
+      <path d={flask} fill="none" {...line} />
+      <path d="M118 448q2-26 32-68" fill="none" stroke="#fffdf8" strokeWidth="7" strokeLinecap="round" opacity=".7" />
+
+      {/* Handle first, so the cone sits over its ends. */}
+      <path d="M313 151c66-12 70 66-40 71" fill="none" {...line} strokeWidth="17" strokeLinecap="butt" />
+      <path d="M311 151c68-12 72 66-40 71" fill="none" stroke="#e9d6b4" strokeWidth="10" />
+      <path d={paper} fill="#fffdf8" {...line} strokeWidth="2.5" />
+      <Fill id={`${id}b`} shape={inside} top={slurry} bottom={280} color={SLURRY}>
+        <rect y={bed} width="400" height="60" fill={s.poured > 0 ? '#4a281a' : '#7d4c30'} />
+      </Fill>
+      {held > 0.02 && <ellipse cx="200" cy={slurry} rx={wide(slurry) - 2} ry="5" fill="#a9713f" />}
+      {s.poured > 0 && s.out < 0.1 && [172, 191, 214, 229].map((x, i) => <circle key={x} cx={x} cy={slurry - 1 - (i % 2) * 2} r={3 + (i % 3)} fill="#c49468" />)}
+      {s.pouring && <Pour to={slurry + 3} />}
+      <path d="M70 122h260l-94 158h-72z" fill={GLASS} fillOpacity=".12" {...line} />
+      <path d="M112 130c6 60 38 108 66 142M158 130c0 58 14 108 32 142M242 130c0 58-14 108-32 142M288 130c-6 60-38 108-66 142" fill="none" stroke={INK} strokeWidth="2.5" opacity=".2" />
+      <rect x="58" y="112" width="284" height="15" rx="7.5" fill="#fffdf8" fillOpacity=".85" {...line} />
+      <path d="M164 280h72v10h-72z" fill="#fffdf8" {...line} />
+      <rect x="118" y="288" width="164" height="16" rx="8" fill="#fffdf8" {...line} />
+    </>
+  )
+}
+
+function AeroPress({ s, id, flipped }: Parts & { flipped: boolean }) {
+  if (!flipped) {
+    const tube = 'M140 170h120v214H140z'
+    const top = 384 - s.poured * 176
+    return (
+      <>
+        <rect x="156" y="380" width="88" height="88" fill="#6f6a64" {...line} />
+        <rect x="112" y="462" width="176" height="16" rx="8" fill="#6f6a64" {...line} />
+        <Fill id={`${id}a`} shape={tube} top={s.poured ? top : 362} bottom={384} color={s.poured ? SLURRY : '#7d4c30'} />
+        {s.pouring && <Pour to={top + 3} />}
+        <path d={tube} fill="none" {...line} />
+        <path d="M108 170h184" {...line} strokeWidth="12" stroke="#6f6a64" />
+        {[214, 262, 310, 352].map((y) => (
+          <path key={y} d={`M236 ${y}h24`} {...line} strokeWidth="2.5" opacity=".5" />
+        ))}
+      </>
+    )
+  }
+  const cup = 'M122 372h156l-10 92q-2 12-14 12H146q-12 0-14-12z'
+  const seal = 176 + s.plunge * 150
+  // Nothing in the top until all the water is in.
+  const open = s.poured < 1
+  const top = open ? 326 - s.poured * 150 : seal
+  const coffee = 476 - s.out * 82
+  return (
+    <>
+      <Fill id={`${id}a`} shape={cup} top={coffee} bottom={480} />
+      {s.out > 0 && s.out < 1 && [186, 200, 214].map((x) => <Stream key={x} x={x} from={360} to={coffee} color={BREW} w={3} />)}
+      <path d={cup} fill="none" {...line} />
+      <path d="M277 392q44 0 38 36-6 28-44 26" fill="none" {...line} />
+      <rect x="146" y={top} width="108" height={Math.max(0, 344 - top)} fill={SLURRY} />
+      {open && s.pouring && <Pour to={top + 3} />}
+      <rect x="146" y="326" width="108" height="20" fill="#4a281a" />
+      {!open && <>
+      <rect x="158" y={seal - 150} width="84" height="142" fill="#8b8680" fillOpacity=".55" {...line} />
+      <rect x="126" y={seal - 164} width="148" height="16" rx="8" fill="#6f6a64" {...line} />
+      <rect x="144" y={seal - 12} width="112" height="14" rx="5" fill={INK} />
+      </>}
+      <path d="M142 150h116v196H142z" fill={GLASS} fillOpacity=".3" {...line} />
+      <rect x="104" y="344" width="192" height="16" rx="8" fill="#6f6a64" {...line} />
+    </>
+  )
+}
+
+function FrenchPress({ s, id }: Parts) {
+  const glass = 'M118 170h164v290q0 14-14 14H132q-14 0-14-14z'
+  const top = 474 - s.poured * 236
+  const mesh = 206 + s.plunge * 226
+  const lift = (1 - s.plunge) * 92
+  return (
+    <>
+      <Fill id={`${id}a`} shape={glass} top={s.poured ? top : 452} bottom={480} color={s.poured ? BREW : '#7d4c30'}>
+        {s.poured > 0 && <rect y={s.plunge ? Math.max(top, mesh) : top} width="400" height={s.plunge ? 60 : 26} fill="#4a281a" />}
+      </Fill>
+      {s.pouring && <Pour to={top + 3} />}
+      <path d={glass} fill="none" {...line} />
+      {!s.pouring && s.poured > 0 && (
+        <>
+          <path d={`M200 ${150 - lift}V${mesh}`} {...line} strokeWidth="6" />
+          <circle cx="200" cy={140 - lift} r="13" fill={INK} />
+          <rect x="124" y={mesh} width="152" height="9" rx="4" fill={STEEL} {...line} strokeWidth="2.5" />
+          <path d="M112 172q4-28 88-28t88 28z" fill={STEEL} {...line} />
+        </>
+      )}
+      <path d="M282 206h34q24 0 24 24v150q0 24-24 24h-34" fill="none" {...line} strokeWidth="11" />
+      <path d="M112 224h176M112 420h176M124 420v56M276 420v56" fill="none" {...line} strokeWidth="6" />
+    </>
+  )
+}
+
+function Filter({ s, id }: Parts) {
+  const upper = 'M150 168h100v112H150z'
+  const lower = 'M144 336h112v118H144z'
+  const held = Math.max(0, s.poured - s.out)
+  const water = 252 - held * 74
+  const coffee = 454 - s.out * 90
+  return (
+    <>
+      <path d="M124 300h152v164q0 12-12 12H136q-12 0-12-12z" fill={STEEL} {...line} />
+      <path d="M132 142h136v152H132z" fill={STEEL} {...line} />
+      <rect x="118" y="290" width="164" height="16" rx="8" fill="#eceae2" {...line} />
+      <path d={upper} fill="#fffdf8" />
+      <Fill id={`${id}a`} shape={upper} top={water} bottom={252} color={SLURRY}>
+        <rect y="250" width="400" height="40" fill="#4a281a" />
+        <rect y="246" width="400" height="5" fill="#a9aaa4" />
+      </Fill>
+      <path d={upper} fill="none" {...line} strokeWidth="2.5" />
+      <path d={lower} fill="#fffdf8" />
+      {s.out > 0 && s.out < 1 && [180, 200, 220].map((x) => <Stream key={x} x={x} from={336} to={coffee} color={BREW} w={2.5} />)}
+      <Fill id={`${id}b`} shape={lower} top={coffee} bottom={456} />
+      <path d={lower} fill="none" {...line} strokeWidth="2.5" />
+      {s.pouring && <Pour to={water + 3} />}
+      {!s.pouring && s.out > 0 && (
+        <>
+          <path d="M122 142h156" {...line} strokeWidth="12" stroke="#b9bab3" />
+          <circle cx="200" cy="126" r="10" fill={INK} />
+        </>
+      )}
+    </>
+  )
+}
+
+function Espresso({ s, id }: Parts) {
+  const glass = 'M136 326h128l-14 138q-2 12-14 12h-72q-12 0-14-12z'
+  const coffee = 474 - s.out * 104
+  const flowing = s.out > 0 && s.out < 1
+  return (
+    <>
+      <path d="M72 40h256v76q0 14-14 14H86q-14 0-14-14z" fill={STEEL} {...line} />
+      <circle cx="288" cy="84" r="20" fill="#fffdf8" {...line} />
+      <path d="M288 84l8-12" {...line} />
+      <circle cx="112" cy="84" r="8" fill={s.out < 1 ? '#8fc6ff' : '#fffdf8'} {...line} strokeWidth="2.5" />
+      <path d="M124 152H20" {...line} strokeWidth="20" />
+      <path d="M122 130h156v28q0 16-16 16H138q-16 0-16-16z" fill="#b9bab3" {...line} />
+      <path d="M176 174v18M224 174v18" {...line} strokeWidth="13" />
+      {flowing && [176, 224].map((x) => <path key={x} d={`M${x} 196Q${x} 280 ${x < 200 ? 192 : 208} ${coffee}`} fill="none" stroke={SLURRY} strokeWidth="4.5" strokeLinecap="round" />)}
+      <Fill id={`${id}a`} shape={glass} top={coffee} bottom={480} color="#4a281a">
+        <rect y={coffee} width="400" height={s.out * 20} fill="#c98a45" />
+      </Fill>
+      <path d={glass} fill="none" {...line} />
+    </>
+  )
+}
+
+function ColdBrew({ id }: Parts) {
+  const jar = 'M130 176h140q26 14 26 44v232q0 24-24 24H128q-24 0-24-24V220q0-30 26-44z'
+  return (
+    <>
+      <Fill id={`${id}a`} shape={jar} top={232} bottom={480}>
+        <rect y="434" width="400" height="50" fill="#4a281a" />
+      </Fill>
+      <path d={jar} fill="none" {...line} />
+      <rect x="122" y="140" width="156" height="38" rx="8" fill={STEEL} {...line} />
+      <path d="M150 262v110" stroke="#fffdf8" strokeWidth="9" strokeLinecap="round" opacity=".5" />
+    </>
+  )
+}
+
+type Props = {
+  method: MethodId
+  state: BrewState
+  flipped?: boolean
+  time?: string
+  weight?: string
+  /** Leave out the scale, for small sizes where its digits could not be read. */
+  bare?: boolean
+  kettle?: boolean
+  className?: string
+}
+
+/** A brewer on a scale, drawn at one moment of the brew. */
+export function Brewer({ method, state: now, flipped = false, time, weight, bare = false, kettle = false, className }: Props) {
+  const id = useId()
+  // Without a kettle in the picture there is nothing for the water to come from.
+  const state = kettle ? now : { ...now, pouring: false }
+  const p = { s: state, id }
+  return (
+    <svg viewBox={bare ? '10 34 380 446' : kettle ? '-20 -118 440 674' : '0 0 400 556'} className={className} aria-hidden="true" overflow="visible">
+      {kettle && <Kettle pouring={state.pouring} />}
+      {!bare && state.out > 0.5 && method !== 'espresso' && (
+        <g fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" opacity=".45">
+          {[0, 1].map((i) => (
+            <path key={i} d={`M${342 + i * 22} ${400 - i * 14}c-14-16 14-26 0-46`} className="animate-steam" style={{ animationDelay: `${i * 0.9}s` }} />
+          ))}
+        </g>
+      )}
+      {method === 'pour-over' && <PourOver {...p} />}
+      {method === 'aeropress' && <AeroPress {...p} flipped={flipped} />}
+      {method === 'french-press' && <FrenchPress {...p} />}
+      {method === 'filter' && <Filter {...p} />}
+      {method === 'espresso' && <Espresso {...p} />}
+      {method === 'cold-brew' && <ColdBrew {...p} />}
+
+      {!bare && (
+        <>
+      <rect x="52" y="478" width="296" height="70" rx="14" fill="#1f1512" />
+      <path d="M66 490h268" stroke="#fffdf8" strokeOpacity=".18" strokeWidth="2" strokeLinecap="round" />
+      <g fill="#8fc6ff" fontFamily="var(--font-sans)" fontWeight="600" fontSize="29" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <text x="76" y="529">{time}</text>
+        <text x="324" y="529" textAnchor="end">{weight}</text>
+      </g>
+        </>
+      )}
+    </svg>
+  )
+}

@@ -1,10 +1,16 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { watchInstall } from './install'
 
-createRoot(document.getElementById('root')!).render(
+watchInstall()
+
+const root = document.getElementById('root')!
+const app = (
   <StrictMode>
     <App />
-  </StrictMode>,
+  </StrictMode>
 )
+if (root.childElementCount) hydrateRoot(root, app)
+else createRoot(root).render(app)

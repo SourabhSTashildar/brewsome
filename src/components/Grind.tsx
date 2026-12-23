@@ -1,164 +1,180 @@
-import { useState } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
+import { ArrowLeftRight, Minus, Plus } from 'lucide-react'
 import { CountingNumber } from '@animate-ui/react/primitives/texts/counting-number'
-import { Effect } from '@animate-ui/react/primitives/effects/effect'
+import { GrinderSelect } from './GrinderSelect'
 import { SectionHead } from './SectionHead'
-import { GRINDERS, type Grinder } from '../grinders'
+import { NumberBox } from './NumberBox'
+import { C40, findGrinder, reading, settle, spoken, steps, translate, turns, typedReading, unit, ZONES, type Grinder } from '../grinders'
 
-const CUSTOM = 'custom'
-type Custom = { microns: string; perTurn: string }
-type Side = { id: string; custom: Custom }
+const SCALE = 40 // C40 clicks shown on the bar
+const COLORS = ['#b98a63', '#8a5636', '#c98a45', '#f6b92f', '#fff1c9']
 
-function resolve({ id, custom }: Side): Grinder | null {
-  const preset = GRINDERS.find((g) => g.id === id)
-  if (preset) return preset
-  const microns = Number(custom.microns)
-  if (!(microns > 0)) return null
-  return { id: CUSTOM, name: 'your grinder', microns, perTurn: Number(custom.perTurn) > 0 ? Number(custom.perTurn) : undefined, source: 'custom' }
-}
-
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-const field = 'w-full rounded-xl border border-ink/20 bg-cream px-4 py-3 text-ink outline-none transition-colors focus:border-brass'
-
-function GrinderPicker({ label, side, onChange }: { label: string; side: Side; onChange: (s: Side) => void }) {
-  return (
-    <div>
-      <label className="block">
-        <span className="eyebrow !text-[.62rem]">{label}</span>
-        <select value={side.id} onChange={(e) => onChange({ ...side, id: e.target.value })} className={`${field} mt-2 cursor-pointer font-display text-xl`}>
-          {GRINDERS.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-          <option value={CUSTOM}>Another grinder…</option>
-        </select>
-      </label>
-      {side.id === CUSTOM && (
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {(
-            [
-              ['microns', 'Microns per click'],
-              ['perTurn', 'Clicks per turn (optional)'],
-            ] as const
-          ).map(([key, text]) => (
-            <label key={key} className="block text-xs text-ink/60">
-              {text}
-              <input
-                type="number"
-                min={0}
-                step="any"
-                inputMode="decimal"
-                value={side.custom[key]}
-                onChange={(e) => onChange({ ...side, custom: { ...side.custom, [key]: e.target.value } })}
-                className={`${field} mt-1`}
-              />
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Dial({ clicks, perTurn }: { clicks: number | null; perTurn?: number }) {
+/** The adjustment ring of the recipe's grinder. Turn it, type in it, or use the arrow keys. */
+function Dial({ grinder: g, clicks, onChange }: { grinder: Grinder; clicks: number; onChange: (n: number) => void }) {
+  const ring = useRef<HTMLDivElement>(null)
+  const grip = useRef<{ angle: number; exact: number } | null>(null)
+  const [turning, setTurning] = useState(false)
   const reduce = useReducedMotion()
-  const turn = perTurn ?? 60
+  const max = limit(g)
+  const min = g.dial ? g.min : 0
+  // A dial with a fixed scale sweeps most of the way round, once.
+  const degrees = 360 / (g.perTurn ?? (g.max ? (g.max - min) * 1.15 : 30))
+  const set = (n: number) => onChange(Math.max(min, Math.min(max, Math.round(n))))
+  const angle = (e: PointerEvent) => {
+    const b = ring.current!.getBoundingClientRect()
+    return (Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) * 180) / Math.PI
+  }
+  const drop = () => {
+    grip.current = null
+    setTurning(false)
+  }
   return (
-    <div className="relative mx-auto grid size-72 place-items-center sm:size-80">
-      {/* The knurled ring turns like a real adjustment dial. */}
-      <motion.svg
-        aria-hidden="true"
-        viewBox="0 0 300 300"
-        className="absolute inset-0"
-        animate={{ rotate: ((clicks ?? 0) / turn) * 360 }}
-        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 50, damping: 16 }}
-      >
-        <circle cx="150" cy="150" r="146" fill="none" stroke="#9c5f36" strokeOpacity=".35" />
-        {Array.from({ length: 60 }, (_, i) => (
-          <line key={i} x1="150" y1="10" x2="150" y2={i % 5 ? 20 : 30} stroke="#9c5f36" strokeOpacity={i % 5 ? 0.35 : 0.8} strokeWidth="2" transform={`rotate(${i * 6} 150 150)`} />
-        ))}
-        <circle cx="150" cy="44" r="5" fill="#9c5f36" />
-      </motion.svg>
-      <div className="text-center">
-        <div className="font-display text-8xl leading-none tabular-nums text-brass">
-          {clicks === null ? '–' : <CountingNumber number={clicks} transition={{ stiffness: 90, damping: 20 }} />}
+    <div className="mx-auto w-full max-w-60 lg:max-w-80">
+      <div className="relative aspect-square">
+        <div
+          ref={ring}
+          role="slider"
+          tabIndex={0}
+          aria-label="Setting on the recipe's grinder"
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={clicks}
+          aria-valuetext={spoken(clicks, g)}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            grip.current = { angle: angle(e), exact: clicks }
+            setTurning(true)
+          }}
+          onPointerMove={(e) => {
+            const held = grip.current
+            if (!held) return
+            const now = angle(e)
+            // Shortest way round, so crossing 180 degrees does not jump.
+            const delta = ((now - held.angle + 540) % 360) - 180
+            held.angle = now
+            held.exact = Math.max(min, Math.min(max, held.exact + delta / degrees))
+            set(held.exact)
+          }}
+          onPointerUp={drop}
+          onPointerCancel={drop}
+          onKeyDown={(e) => {
+            const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]
+            if (!by) return
+            e.preventDefault()
+            set(clicks + by)
+          }}
+          className={`absolute inset-0 touch-none rounded-full ${turning ? 'cursor-grabbing' : 'cursor-grab'}`}
+        >
+          <motion.svg
+            aria-hidden="true"
+            viewBox="0 0 300 300"
+            className="size-full"
+            initial={false}
+            animate={{ rotate: (clicks - min) * degrees }}
+            transition={reduce || turning ? { duration: 0 } : { type: 'spring', stiffness: 160, damping: 20 }}
+          >
+            <circle cx="150" cy="150" r="148" fill="#35211a" />
+            {Array.from({ length: 60 }, (_, i) => (
+              <line key={i} x1="150" y1="7" x2="150" y2={i % 5 ? 17 : 28} stroke="#ffe19a" strokeOpacity={i % 5 ? 0.45 : 1} strokeWidth="2.5" transform={`rotate(${i * 6} 150 150)`} />
+            ))}
+            <circle cx="150" cy="20" r="11" fill="#f6b92f" />
+          </motion.svg>
         </div>
-        <div className="eyebrow mt-3 !text-[.62rem] !text-ink/75">{clicks === 1 ? 'click' : 'clicks'} from zero</div>
+        <span aria-hidden="true" className="absolute -top-3 left-1/2 h-4 w-1.5 -translate-x-1/2 rounded-full bg-ink" />
+        <div className="absolute inset-[15%] grid place-content-center rounded-full bg-milk text-center">
+          <span className="font-display text-6xl leading-none lg:text-7xl">
+            <NumberBox label="The recipe's setting" unit="" value={clicks} min={min} max={max} notation={{ show: (n) => reading(n, g), parse: (s) => typedReading(s, g) }} onChange={set} className="text-center" />
+          </span>
+          <span className="mt-2 font-semibold">{unit(clicks, g)}</span>
+        </div>
+      </div>
+      <div className="mt-4 flex items-center justify-between">
+        <button type="button" className="round" aria-label="One step finer" disabled={clicks <= min} onClick={() => set(clicks - 1)}><Minus size={18} /></button>
+        <span className="text-[.95rem]">Turn or type</span>
+        <button type="button" className="round" aria-label="One step coarser" disabled={clicks >= max} onClick={() => set(clicks + 1)}><Plus size={18} /></button>
       </div>
     </div>
   )
 }
 
-export function Grind() {
-  const empty = { microns: '', perTurn: '' }
-  const [from, setFrom] = useState<Side>({ id: 'c40', custom: empty })
-  const [to, setTo] = useState<Side>({ id: 'jx-pro', custom: empty })
-  const [value, setValue] = useState('22')
+const limit = (g: Grinder | null) => (g ? (g.max ?? Math.round(steps(1100, g))) : 100)
 
-  const a = resolve(from)
-  const b = resolve(to)
-  const input = Math.max(0, Number(value) || 0)
-  const microns = a ? input * a.microns : null
-  const result = microns !== null && b ? Math.round(microns / b.microns) : null
+export function Grind({ mine }: { mine: string }) {
+  const [from, setFrom] = useState({ id: C40.id, custom: 0 })
+  const [to, setTo] = useState({ id: mine === C40.id || mine === 'custom' ? 'jx-pro' : mine, custom: 0 })
+  const [clicks, setClicks] = useState(22)
+  const reduce = useReducedMotion()
 
-  const step = (d: number) => setValue(String(Math.max(0, Math.round(input) + d)))
+  const a = findGrinder(from.id, from.custom)
+  const b = findGrinder(to.id, to.custom)
+  const found = a && b ? settle(translate(clicks, a, b), b) : null
+  const result = found && found.at
+  const position = a ? translate(clicks, a, C40) : null
+  const zone = position === null ? null : ZONES.find((z) => position < z.to)!
+
+  const changeFrom = (id: string, custom: number) => {
+    const next = findGrinder(id, custom)
+    // Same grind, new grinder: keep the setting where it was instead of keeping the number.
+    if (a && next) setClicks(Math.min(limit(next), settle(translate(clicks, a, next), next).at))
+    setFrom({ id, custom })
+  }
   const swap = () => {
     setFrom(to)
     setTo(from)
-    if (result !== null) setValue(String(result))
+    if (result !== null) setClicks(Math.min(limit(b), result))
   }
-  const estimated = [a, b].some((g) => g?.source === 'listed')
 
   return (
-    <section id="grind" className="relative overflow-hidden bg-sage py-28 sm:py-36">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <SectionHead eyebrow="Dial it in" title="Grind translator" sub="Recipe written for a grinder you don't own? Translate its clicks to yours." />
+    <section id="grind" className="overflow-hidden bg-river py-20 sm:py-32">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <SectionHead title="Speak every grinder" sub="Recipe written for a grinder you don't own? Translate its setting to yours." />
 
-        <Effect fade blur slide={{ direction: 'up', offset: 40 }} inView inViewOnce>
-          <div className="mt-14 grid items-center gap-10 rounded-[2rem] border border-brass/25 bg-cream/70 p-7 backdrop-blur sm:p-10 lg:grid-cols-2">
-            <div className="space-y-6">
-              <GrinderPicker label="The recipe uses" side={from} onChange={setFrom} />
+        <div className="mt-10 grid items-end gap-x-3 gap-y-4 sm:mt-16 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-6">
+          <GrinderSelect label="The recipe uses" id={from.id} custom={from.custom} onChange={changeFrom} />
+          <button type="button" onClick={swap} className="btn btn-line !min-h-12 order-last justify-self-start sm:order-none"><ArrowLeftRight size={18} /> Swap</button>
+          <GrinderSelect label="I grind on" id={to.id} custom={to.custom} onChange={(id, custom) => setTo({ id, custom })} />
+        </div>
 
-              <div>
-                <span className="eyebrow !text-[.62rem]">At this many clicks</span>
-                <div className="mt-2 flex items-center gap-3">
-                  <button type="button" onClick={() => step(-1)} aria-label="One click finer" className="size-12 shrink-0 cursor-pointer rounded-full border border-ink/25 text-2xl transition-colors hover:border-brass">
-                    −
-                  </button>
-                  <input type="number" min={0} inputMode="numeric" aria-label="Clicks on the recipe grinder" value={value} onChange={(e) => setValue(e.target.value)} className={`${field} text-center font-display text-3xl`} />
-                  <button type="button" onClick={() => step(1)} aria-label="One click coarser" className="size-12 shrink-0 cursor-pointer rounded-full border border-ink/25 text-2xl transition-colors hover:border-brass">
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <button type="button" onClick={swap} className="cursor-pointer rounded-full border border-brass/50 px-5 py-2 text-xs uppercase tracking-[.18em] text-brass transition-colors hover:bg-brass hover:text-paper">
-                ⇅ Swap grinders
-              </button>
-
-              <GrinderPicker label="I grind on" side={to} onChange={setTo} />
-            </div>
-
+        <div className="mt-8 grid items-center gap-6 sm:mt-12 sm:grid-cols-2 sm:gap-10">
+          {a ? <Dial key={a.id} grinder={a} clicks={clicks} onChange={setClicks} /> : <p className="text-center text-xl font-semibold">Tell us the pour-over clicks first</p>}
+          <div>
             <div className="text-center">
-              <Dial clicks={result} perTurn={b?.perTurn} />
-              <span className="sr-only" aria-live="polite">{result === null ? 'Enter microns per click to see a result.' : `${count(result, 'click')} on ${b?.name}`}</span>
-              <p className="mt-6 min-h-7 font-display text-2xl italic text-ink/85">
-                {result === null
-                  ? 'Add microns per click to see a result.'
-                  : b?.perTurn
-                    ? `${count(Math.floor(result / b.perTurn), 'full turn')} + ${count(result % b.perTurn, 'click')}`
-                    : `${count(result, 'click')} on ${b?.name}`}
+              <p className="font-display text-[clamp(6rem,17vw,14.5rem)] leading-[.9] tracking-[-.03em]">
+                {result === null || !b ? '–' : b.dial ? <span className={reading(result, b).includes('+') ? 'plus' : ''}>{reading(result, b)}</span> : <CountingNumber number={result} transition={{ stiffness: 140, damping: 22 }} />}
               </p>
-              {microns !== null && <p className="mt-2 text-sm text-ink/75">About {Math.round(microns)} µm of burr travel from zero</p>}
+              <p className="mt-3 text-xl font-semibold">{result === null || !b ? 'Tell us your pour-over clicks first' : `${unit(result, b)} on ${b.id === 'custom' ? 'your grinder' : `the ${b.model}`}`}</p>
+              <p className="mx-auto mt-1 min-h-7 max-w-[30ch] text-lg">
+                {found && b && (found.short ? `That is as ${found.short} as it goes. The recipe wants it ${found.short === 'fine' ? 'finer' : 'coarser'}.` : turns(found.at, b))}
+              </p>
+              <span className="sr-only" aria-live="polite">{result !== null && b && `${spoken(result, b)} on ${b.name}. ${zone?.name}.`}</span>
             </div>
           </div>
-        </Effect>
+        </div>
 
-        <p className="mt-6 max-w-[70ch] text-sm leading-relaxed text-ink/75">
-          A starting point, not a promise: burr shapes differ, so taste and adjust. Sour or thin, go finer. Bitter or harsh, go coarser.
-          {estimated && ' At least one of these grinders uses a commonly cited figure that we have not confirmed with its maker.'}
+        <div className="mt-14">
+          <p className="text-center font-display text-2xl sm:text-3xl">{zone?.name}</p>
+          <div className="relative mt-5 flex h-5">
+            {ZONES.slice(0, 5).map((z, i) => {
+              const start = i ? ZONES[i - 1].to : 0
+              return <span key={z.name} className="h-full first:rounded-l-full [&:nth-child(5)]:rounded-r-full" style={{ width: `${((z.to - start) / SCALE) * 100}%`, background: COLORS[i] }} />
+            })}
+            {position !== null && (
+              <motion.span
+                aria-hidden="true"
+                className="absolute -top-2 -ml-1 h-9 w-2 rounded-full bg-ink ring-2 ring-river"
+                initial={false}
+                animate={{ left: `${Math.min(100, (position / SCALE) * 100)}%` }}
+                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 200, damping: 26 }}
+              />
+            )}
+          </div>
+          <div className="mt-3 flex justify-between text-sm font-medium"><span>Fine</span><span>Coarse</span></div>
+        </div>
+
+        <p className="mt-10 max-w-[68ch] leading-relaxed">
+          A starting point, not a promise. We match grinders by grind size, using the charts at{' '}
+          <a href="https://honestcoffeeguide.com" target="_blank" rel="noopener" className="font-semibold underline underline-offset-4">Honest Coffee Guide</a>. Count hand grinders from zero, where the burrs just touch. Electric ones vary from unit to unit, so check yours against a brew you know.
         </p>
       </div>
     </section>
