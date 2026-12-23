@@ -1,7 +1,6 @@
 import { AnimateUIProvider } from '@animate-ui/react/provider'
 import { Nav } from './components/Nav'
 import { Hero } from './components/Hero'
-import { Marquee } from './components/Marquee'
 import { Guides } from './components/Guides'
 import { Tools } from './components/Tools'
 import { Grind } from './components/Grind'
@@ -16,7 +15,6 @@ export default function App() {
       <Nav />
       <main>
         <Hero />
-        <Marquee />
         <Guides />
         <Grind />
         <Tools />
