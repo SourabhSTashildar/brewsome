@@ -24,23 +24,52 @@ export function watchInstall() {
   }
 }
 
-export type InstallState = 'installed' | 'ready' | 'ios' | 'mac-safari' | 'manual'
-function read(): InstallState {
-  if (installed || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone) return 'installed'
-  if (offer) return 'ready'
-  const ua = navigator.userAgent
-  // iPads call themselves Macs, but only they have a touch screen.
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios'
-  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'mac-safari'
-  return 'manual'
-}
+export type InstallState = 'installed' | 'ready' | 'manual'
+const read = (): InstallState =>
+  installed || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone ? 'installed' : offer ? 'ready' : 'manual'
 export const useInstall = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), read, () => 'manual' as InstallState)
 
-export async function install() {
+/** Where someone has to do it by hand, and so which steps to show. */
+export type Place = 'ios' | 'ios-inside' | 'android' | 'android-inside' | 'mac-safari' | 'firefox' | 'computer'
+export function place(ua = navigator.userAgent, touch = navigator.maxTouchPoints): Place {
+  // Instagram, Facebook and others open links in a browser of their own, which cannot add anything.
+  const inside = /Instagram|FBAN|FBAV|FB_IAB|Threads|Barcelona|Snapchat|LinkedInApp|; wv\)/.test(ua)
+  // iPads call themselves Macs, but only they have a touch screen.
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return inside ? 'ios-inside' : 'ios'
+  if (/Android/.test(ua)) return inside ? 'android-inside' : 'android'
+  if (/Firefox/.test(ua)) return 'firefox'
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) return 'mac-safari'
+  return 'computer'
+}
+
+/** Tries every way a browser allows. 'steps' means it has none, so show how to do it by hand. */
+export async function install(): Promise<'done' | 'cancelled' | 'steps'> {
   const e = offer
-  if (!e) return
-  await e.prompt()
-  if ((await e.userChoice).outcome === 'accepted') installed = true
-  offer = null
-  tell()
+  if (e) {
+    try {
+      await e.prompt()
+      const yes = (await e.userChoice).outcome === 'accepted'
+      // An offer can only be used once. The browser makes a new one later.
+      offer = null
+      installed = installed || yes
+      tell()
+      return yes ? 'done' : 'cancelled'
+    } catch {
+      offer = null
+      tell()
+      return 'steps'
+    }
+  }
+  const nav = navigator as { install?: () => Promise<unknown> }
+  if (typeof nav.install === 'function') {
+    try {
+      await nav.install()
+      installed = true
+      tell()
+      return 'done'
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return 'cancelled'
+    }
+  }
+  return 'steps'
 }

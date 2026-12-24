@@ -1,7 +1,9 @@
 import { CLASSICS } from './classics'
+import type { Person } from './people'
+import type { Roast } from './roast'
 
 // Our own recipes; the well-known ones are in classics.ts. Every recipe on the site. Times are in seconds. Edit freely: the page, the timer and the drawing all read from here.
-export type MethodId = 'pour-over' | 'aeropress' | 'french-press' | 'filter' | 'espresso' | 'cold-brew'
+export type MethodId = 'pour-over' | 'aeropress' | 'french-press' | 'filter' | 'phin' | 'espresso' | 'cold-brew'
 type Keyframes = [at: number, value: number][]
 
 export type Step = {
@@ -18,10 +20,16 @@ export type Recipe = {
   /** Which brewer it uses, and so which drawing. */
   method: MethodId
   /** Whose recipe it is, when it is not ours. */
-  by?: string
+  by?: Person
   source?: { name: string; url: string }
-  /** The source gives no click count, so ours is an estimate. */
-  estimated?: boolean
+  /** The source gives no click count, so ours is an estimate. 'grind' means it does not name a grind at all. */
+  estimated?: boolean | 'grind'
+  /** What it is called where it comes from. */
+  aka?: string
+  /** Condensed milk waits in the glass. */
+  milk?: boolean
+  /** The roast it was written for, when the water temperature does not already say so. */
+  roast?: Roast
   /** AeroPress only: seconds until it stands the right way up. */
   flipAt?: number
   /** Diluted with hot water after brewing. */
@@ -29,6 +37,8 @@ export type Recipe = {
   name: string
   note: string
   temp: string
+  /** Water in °C for light, medium light, medium, medium dark and dark roasts, when the author gives them. */
+  heats?: [number, number, number, number, number]
   time: string
   grind: string
   /** Grind on a Comandante C40; other grinders are translated from it. */
@@ -98,6 +108,18 @@ export const RECIPES: Recipe[] = [
       { at: 50, title: 'Cover and wait', text: 'Lid on. Let it drip in its own time.', why: 'If it finishes in a few minutes, grind finer. If it stalls, grind coarser.' },
     ],
     finish: 'Mix one part decoction with two or three parts hot milk. Sugar if you like. Pour it from a height.',
+  },
+  {
+    id: 'phin', method: 'phin', name: 'Vietnamese phin', aka: 'Cà phê sữa', note: 'Slow, strong and sweet. Good hot or over ice.', temp: '95°C', time: '5 min', grind: 'Fine to medium', c40: 17, milk: true,
+    ratio: { start: 8, min: 5, max: 12, step: 1 }, amount: { start: 120, min: 60, max: 240, step: 10, label: 'Water' },
+    prep: 'Spoon one or two tablespoons of sweetened condensed milk into a glass, or leave it out for black. Rinse the phin with hot water and set it on top. Add the coffee, shake it level, rest the press on it and zero the scale.',
+    total: 300, out: [[100, 0], [140, 0.12], [240, 0.75], [300, 1]],
+    steps: [
+      { at: 0, title: 'Bloom', text: 'A small splash over the press, then wait.', why: 'The grounds swell and slow the water down. Skip this and it rushes through.', pour: { to: 0.25, over: 10 } },
+      { at: 45, title: 'Fill', text: 'Pour the rest in slowly.', pour: { to: 1, over: 20 } },
+      { at: 65, title: 'Cover and wait', text: 'Lid on. The first drops should land before two minutes.', why: 'Much sooner means too coarse. Nothing by two and a half minutes means too fine.' },
+    ],
+    finish: 'Lift the phin off onto its lid and stir from the bottom. For iced, pour it over a full glass of ice.',
   },
   {
     id: 'espresso', method: 'espresso', name: 'Espresso', note: 'Dense and syrupy.', temp: '93°C', time: '28 sec', grind: 'Fine', c40: 10,

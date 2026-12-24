@@ -24,7 +24,7 @@ export function About() {
         <div>
           <SectionHead title="A diary of slow mornings" />
           <div className="mt-7 max-w-[56ch] space-y-5 text-lg leading-relaxed sm:text-xl sm:leading-relaxed">
-            <p>Brewsome is a home-brewing diary from Goa: the beans, the gear, the mistakes and the occasional perfect pour. No gatekeeping, no snobbery, just better coffee at home.</p>
+            <p>Brewsome is a home-brewing diary from Goa: the beans, the gear, the mistakes and the occasional perfect pour.</p>
             <p>Brews by <a href={OWNER.url} target="_blank" rel="noopener" className="font-semibold underline underline-offset-4">{OWNER.handle}</a>.</p>
           </div>
         </div>

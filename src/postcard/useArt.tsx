@@ -19,7 +19,7 @@ export function useArt(method: string) {
   }, [])
   const node = (
     <div key={r.id} ref={ref} hidden>
-      <Brewer bare method={r.method} flipped={r.method === 'aeropress'} state={brewAt(r, r.ratio.start, r.method === 'cold-brew' ? 1 : r.total * (r.method === 'aeropress' ? 0.92 : 0.55))} />
+      <Brewer bare milk={r.milk} method={r.method} flipped={r.method === 'aeropress'} state={brewAt(r, r.ratio.start, r.method === 'cold-brew' ? 1 : r.total * (r.method === 'aeropress' ? 0.92 : 0.55))} />
     </div>
   )
   return { art, node }

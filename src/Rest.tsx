@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { Classics } from './components/Classics'
-import { Taste } from './components/Taste'
+import { Recipes } from './components/Recipes'
+import { Log } from './components/Log'
+import { Wheel } from './components/Wheel'
 import { Postcard } from './components/Postcard'
 import { Grind } from './components/Grind'
 import { Feed } from './components/Feed'
@@ -22,9 +23,10 @@ export default function Rest({ bench, onPostcard, onReady }: Props) {
   }, [])
   return (
     <>
-      <Classics bench={bench} />
-      <Taste bench={bench} onPostcard={onPostcard} />
+      <Recipes bench={bench} />
+      <Log bench={bench} onPostcard={onPostcard} />
       <Postcard bench={bench} onMake={() => onPostcard(bench.current())} />
+      <Wheel />
       <Grind mine={bench.setup.grinder} />
       <Feed />
       <About />

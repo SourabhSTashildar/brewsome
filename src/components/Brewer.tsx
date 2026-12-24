@@ -190,6 +190,43 @@ function Filter({ s, id }: Parts) {
   )
 }
 
+function Phin({ s, id, milk }: Parts & { milk: boolean }) {
+  const glass = 'M132 312h136l-10 152q-1 12-13 12h-90q-12 0-13-12z'
+  const chamber = 'M144 184h112v104H144z'
+  const base = milk ? 446 : 476
+  const water = 252 - Math.max(0, s.poured - s.out) * 62
+  const coffee = base - s.out * 92
+  return (
+    <>
+      <Fill id={`${id}a`} shape={glass} top={coffee} bottom={480}>
+        {milk && <rect y="446" width="400" height="40" fill="#f3e2bd" />}
+      </Fill>
+      {s.out > 0 && s.out < 1 && [184, 200, 216].map((x) => <Stream key={x} x={x} from={304} to={coffee} w={2.5} />)}
+      <path d={glass} fill="none" {...line} />
+      <path d="M150 336l7 104" stroke="#fffdf8" strokeWidth="7" strokeLinecap="round" opacity=".6" />
+
+      <path d="M144 214h-22q-14 0-14 14v14M256 214h22q14 0 14 14v14" fill="none" {...line} strokeWidth="8" />
+      <path d="M136 172h128v118H136z" fill={STEEL} {...line} />
+      {/* The side is cut away, to see the press sitting on the grounds. */}
+      <path d={chamber} fill="#fffdf8" />
+      <Fill id={`${id}b`} shape={chamber} top={water} bottom={252} color={SLURRY}>
+        <rect y="250" width="400" height="40" fill="#4a281a" />
+        <rect y="244" width="400" height="7" fill="#a9aaa4" />
+        <rect x="196" y="216" width="8" height="30" fill="#a9aaa4" />
+      </Fill>
+      <path d={chamber} fill="none" {...line} strokeWidth="2.5" />
+      <path d="M92 290h216q-6 16-26 16H118q-20 0-26-16z" fill="#eceae2" {...line} />
+      {s.pouring && <Pour to={water + 3} />}
+      {!s.pouring && s.poured === 1 && (
+        <>
+          <path d="M126 172q4-20 74-20t74 20z" fill="#b9bab3" {...line} />
+          <circle cx="200" cy="142" r="10" fill={INK} />
+        </>
+      )}
+    </>
+  )
+}
+
 function Espresso({ s, id }: Parts) {
   const glass = 'M136 326h128l-14 138q-2 12-14 12h-72q-12 0-14-12z'
   const coffee = 474 - s.out * 104
@@ -235,11 +272,13 @@ type Props = {
   /** Leave out the scale, for small sizes where its digits could not be read. */
   bare?: boolean
   kettle?: boolean
+  /** Phin only: condensed milk in the glass. */
+  milk?: boolean
   className?: string
 }
 
 /** A brewer on a scale, drawn at one moment of the brew. */
-export function Brewer({ method, state: now, flipped = false, time, weight, bare = false, kettle = false, className }: Props) {
+export function Brewer({ method, state: now, flipped = false, time, weight, bare = false, kettle = false, milk = false, className }: Props) {
   const id = useId()
   // Without a kettle in the picture there is nothing for the water to come from.
   const state = kettle ? now : { ...now, pouring: false }
@@ -258,6 +297,7 @@ export function Brewer({ method, state: now, flipped = false, time, weight, bare
       {method === 'aeropress' && <AeroPress {...p} flipped={flipped} />}
       {method === 'french-press' && <FrenchPress {...p} />}
       {method === 'filter' && <Filter {...p} />}
+      {method === 'phin' && <Phin {...p} milk={milk} />}
       {method === 'espresso' && <Espresso {...p} />}
       {method === 'cold-brew' && <ColdBrew {...p} />}
 

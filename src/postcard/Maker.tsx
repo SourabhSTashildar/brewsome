@@ -4,6 +4,8 @@ import { caption, COLORS, draw, HANDLE, loadFonts, SIZE, type Color, type Design
 import { useArt } from './useArt'
 import { canShare, download, fileName, share } from './share'
 import { keep } from './album'
+import { FromField } from './FromField'
+import { rememberHandle, tidyHandle } from './handle'
 import { recipe } from '../recipes'
 import type { Entry } from '../useSetup'
 
@@ -48,13 +50,14 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
       layout: LAYOUTS.some(([l]) => l === m.layout) ? m.layout! : 'postcard',
       color: m.color && m.color in COLORS ? m.color : 'marigold',
       from: typeof m.from === 'string' ? m.from : '',
-      title: recipe(entry.method).name, message: '', beans: entry.bean,
+      title: recipe(entry.method).name, message: entry.notes?.length ? `Tasted ${entry.notes.join(', ').toLowerCase()}.` : '', beans: entry.bean,
     }
   })
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [fonts, setFonts] = useState(false)
   const [status, setStatus] = useState('')
   const [copied, setCopied] = useState(false)
+  const [cut, setCut] = useState(false)
   const [edited, setEdited] = useState<string | null>(null)
   const { art, node } = useArt(entry.method)
   const words = edited ?? caption(design, entry)
@@ -92,7 +95,7 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
 
   useEffect(() => {
     file.current = null
-    const frame = requestAnimationFrame(() => canvas.current && draw(canvas.current, design, entry, photo, art))
+    const frame = requestAnimationFrame(() => canvas.current && setCut(draw(canvas.current, { ...design, from: tidyHandle(design.from) }, entry, photo, art).cut))
     const ready = setTimeout(() => canvas.current && make().catch(() => {}), 350)
     return () => {
       cancelAnimationFrame(frame)
@@ -142,7 +145,10 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
   }
 
   const [w, h] = SIZE[design.format]
-  const remember = (f: File) => keep({ id, blob: f, title: design.title.trim() || recipe(entry.method).name, date: new Date().toISOString(), caption: words, width: w, height: h }).then(() => true, () => false)
+  const remember = (f: File) => {
+    rememberHandle(tidyHandle(design.from))
+    return keep({ id, blob: f, title: design.title.trim() || recipe(entry.method).name, date: new Date().toISOString(), caption: words, width: w, height: h }).then(() => true, () => false)
+  }
 
   const send = async () => {
     try {
@@ -247,11 +253,12 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
           </fieldset>
 
           <Field label="Title"><input className="field mt-2 font-medium" maxLength={40} value={design.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-          <Field label="Message"><textarea className="field mt-2 font-medium" rows={3} maxLength={160} placeholder="How it tasted, where you were" value={design.message} onChange={(e) => set({ message: e.target.value })} /></Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Beans"><input className="field mt-2 font-medium" maxLength={40} value={design.beans} onChange={(e) => set({ beans: e.target.value })} /></Field>
-            <Field label="From"><input className="field mt-2 font-medium" maxLength={24} placeholder="Your name or @handle" autoCapitalize="off" value={design.from} onChange={(e) => set({ from: e.target.value })} /></Field>
+          <div>
+            <Field label="Message"><textarea className="field mt-2 font-medium" rows={3} maxLength={160} placeholder="How it tasted, where you were" value={design.message} onChange={(e) => set({ message: e.target.value })} /></Field>
+            <p role="status" className="text-[.95rem]">{cut && <span className="mt-2 block">That is more than this style can hold. The caption has all of it.</span>}</p>
           </div>
+          <Field label="Beans"><input className="field mt-2 font-medium" maxLength={50} placeholder="Roaster and coffee" value={design.beans} onChange={(e) => set({ beans: e.target.value })} /></Field>
+          <FromField value={design.from} onChange={(from) => set({ from })} />
           <div>
             <Field label="Caption"><textarea className="field mt-2 text-base font-medium" rows={6} value={words} onChange={(e) => setEdited(e.target.value)} /></Field>
             <div className="mt-2 flex gap-5">

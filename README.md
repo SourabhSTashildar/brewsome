@@ -27,10 +27,14 @@ Add `landscape: true` for a wide picture. Rebuild and redeploy to both targets.
 ## Update recipes and grinders
 
 - `src/classics.ts`: well-known recipes by other people, each with its source link. Keep the published numbers, write the steps in your own words, and set `estimated` when the source gives no click count.
+- `src/people.ts`: the Instagram handle of everyone whose recipe is on the site. Check a handle on the author's own site before adding it.
 - `src/recipes.ts`: our own recipes, with its amounts, steps, timings and notes. The page, the guided timer and the drawings all read from it.
 - `src/grinders.ts`: each grinder's scale. To add a hand grinder, give the microns per click. For a dial, give the grind size in microns at its first and last marks. The picker, the translator and the recipes pick it up from there.
 
-A recipe can be shared as a link: `/?brew=aeropress&amount=220&ratio=14`. A visitor's setup and brew diary stay in their own browser (`localStorage`).
+- `src/roast.ts`: how the roast changes water temperature and grind. An author's own temperatures go in a recipe's `heats`.
+- `src/flavours.ts`: the words on the tasting wheel, which `src/wheel.ts` draws. It is our own wheel. The SCA's is licensed CC BY-NC-ND, so do not copy, alter or watermark that one.
+
+A recipe can be shared as a link: `/?brew=aeropress&amount=220&ratio=14&roast=light`. A visitor's setup and brew log stay in their own browser (`localStorage`).
 
 ## Postcards
 

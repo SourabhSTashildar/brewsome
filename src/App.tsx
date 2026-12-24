@@ -20,7 +20,7 @@ export default function App() {
       <main>
         <Hero />
         {awake && <>
-        <Bench bench={bench} onPostcard={() => setCard(bench.current())} />
+        <Bench bench={bench} onPostcard={(e) => setCard(e ?? bench.current())} />
         <Suspense fallback={<div className="h-screen bg-river" />}>
           <Rest bench={bench} onPostcard={setCard} onReady={() => setReady(true)} />
         </Suspense>

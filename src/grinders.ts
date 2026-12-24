@@ -225,14 +225,18 @@ export function turns(n: number, g: Grinder) {
   return rest ? `${full} and ${g.dial ? `to ${reading(rest, g)}` : count(rest, 'click')}` : full
 }
 
-/** The model alone, for tight spaces. Entries keep the full name. */
-export const shortName = (name: string) => GRINDERS.find((g) => g.name === name)?.model ?? name
+/** For tight spaces: the model alone when it says enough (JX-Pro), the full name when it does not (Niche Zero). */
+export function shortName(name: string) {
+  const g = GRINDERS.find((x) => x.name === name)
+  if (!g) return name
+  return /\d|-/.test(g.model) || g.brand === '1Zpresso' || name.length > 18 ? g.model : name
+}
 
 // Zones on the C40 scale, coarse edge of each.
 export const ZONES = [
   { to: 7, name: 'Finer than espresso' },
   { to: 14, name: 'Espresso' },
-  { to: 18, name: 'Moka pot and South Indian filter' },
+  { to: 18, name: 'Moka pot, phin and South Indian filter' },
   { to: 26, name: 'Pour over and AeroPress' },
   { to: 40, name: 'French press and cold brew' },
   { to: Infinity, name: 'Coarser than any brew here' },

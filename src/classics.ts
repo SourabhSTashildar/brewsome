@@ -3,10 +3,13 @@ import type { Recipe } from './recipes'
 // Well-known recipes, with the numbers their sources publish. Steps are in our own words.
 // `estimated` marks clicks the source does not give, so the page can say they are ours.
 const pour = (start: number) => ({ start, min: start - 4, max: start + 4, step: 1 })
+const phin = (start: number) => ({ start, min: start - 3, max: start + 4, step: 1 })
 
 export const CLASSICS: Recipe[] = [
   {
     id: 'kasuya-46', method: 'pour-over', by: 'Tetsu Kasuya', name: 'The 4:6 method', note: 'Five pours. The first two set sweetness, the last three set strength.', temp: '92°C', time: '3 min 30', grind: 'Coarse', c40: 30,
+    // His own company, Philocoffea, gives 93, 88 and 83 for light, medium and dark. The two between are halfway.
+    heats: [93, 90, 88, 85, 83],
     source: { name: 'Hario', url: 'https://hario.co.uk/blogs/hario-ambassadors/hario-v60-recipe-interview-with-hario-ambassador-tetsu-kasuya' },
     ratio: pour(15), amount: { start: 300, min: 150, max: 600, step: 10, label: 'Water' },
     prep: 'Rinse the paper filter, tip that water out, add the coffee and zero the scale. Grind coarser than you normally would.',
@@ -117,5 +120,84 @@ export const CLASSICS: Recipe[] = [
       { at: 555, title: 'Lower the plunger', text: 'Only to the surface. Do not push it down.', why: 'It is just a strainer here. Plunging stirs up everything that settled.' },
     ],
     finish: 'Pour slowly, and leave the last bit in the press.',
+  },
+  {
+    id: 'nguyen-phin', method: 'phin', by: 'Nguyen Coffee Supply', name: 'The classic phin', aka: 'Cà phê sữa nóng', note: 'The everyday Vietnamese cup, with condensed milk. Hot or iced.', temp: '92°C', time: '5 min', grind: 'Fine, like sand', c40: 16, estimated: true, milk: true, roast: 'dark',
+    source: { name: 'Nguyen Coffee Supply', url: 'https://nguyencoffeesupply.com/blogs/vietnamese-coffee-brew-guide/traditional-vietnamese-drip-phin' },
+    ratio: phin(120 / 14), amount: { start: 120, min: 60, max: 240, step: 10, label: 'Water' },
+    prep: 'Spoon sweetened condensed milk into a glass, as much as you like, and set the phin on top. Add the coffee, shake it level, drop the press on and zero the scale.',
+    total: 300, out: [[100, 0], [140, 0.12], [240, 0.75], [300, 1]],
+    steps: [
+      { at: 0, title: 'Bloom', text: 'Just enough water to sit a finger above the press.', pour: { to: 0.25, over: 10 } },
+      { at: 45, title: 'Fill', text: 'Pour up to the full weight.', pour: { to: 1, over: 20 } },
+      { at: 65, title: 'Cover and wait', text: 'First drop within two minutes, last drop at around five.', why: 'If yours is far off, change the grind before anything else.' },
+    ],
+    finish: 'Stir the milk up from the bottom. Drink it hot, or pour it over ice.',
+  },
+  {
+    id: 'coffeegeek-phin', method: 'phin', by: 'CoffeeGeek', name: 'Vietnamese iced coffee', aka: 'Cà phê sữa đá', note: 'Iced and sweet, brewed strong so the ice cannot water it down.', temp: '96°C', time: '5 min', grind: 'Between moka pot and pour over', c40: 18, estimated: true, milk: true, roast: 'dark',
+    source: { name: 'CoffeeGeek', url: 'https://coffeegeek.com/guides/howtos/how-to-make-vietnamese-iced-coffee/' },
+    ratio: phin(120 / 14), amount: { start: 120, min: 60, max: 240, step: 10, label: 'Water' },
+    prep: 'Pour two tablespoons of condensed milk into a tall glass and set the phin on top. Add the coffee, tap it level, put the screen on and zero the scale. If it screws down, stop when it touches the coffee and turn it back once.',
+    total: 300, out: [[25, 0], [60, 0.08], [220, 0.8], [300, 1]],
+    steps: [
+      { at: 0, title: 'Wet it', text: 'A slow splash over the screen. The first drops may start to fall.', pour: { to: 25 / 120, over: 8 } },
+      { at: 25, title: 'Fill', text: 'Pour the rest slowly over the screen.', pour: { to: 1, over: 20 } },
+      { at: 45, title: 'Cover and wait', text: 'Lid on. It should stop dripping after four to five minutes.', why: 'The lid holds the heat in, and heat is what keeps it rich.' },
+    ],
+    finish: 'Stir for a good twenty seconds, then pack the glass with ice and stir once more.',
+  },
+  {
+    id: 'coava-phin', method: 'phin', by: 'Coava Coffee', name: 'The roaster’s phin', note: 'Short, rich and measured to the gram. Good black.', temp: '95°C', time: '5 min 30', grind: 'Medium', c40: 20, estimated: true,
+    source: { name: 'Coava', url: 'https://coavacoffee.com/brew-methods/phin' },
+    ratio: { start: 100 / 16, min: 100 / 16 - 2, max: 100 / 16 + 4, step: 1 }, amount: { start: 100, min: 60, max: 200, step: 10, label: 'Water' },
+    prep: 'Set the phin on a glass server so you can watch it drip. Add the coffee, shake it level, rest the press on top and zero the scale.',
+    total: 330, out: [[125, 0], [160, 0.15], [270, 0.8], [330, 1]],
+    steps: [
+      { at: 0, title: 'Bloom', text: 'Wet all the grounds, gently.', pour: { to: 0.3, over: 10 } },
+      { at: 45, title: 'Fill', text: 'Slow circles, up to the full weight.', pour: { to: 1, over: 20 } },
+      { at: 65, title: 'Wait', text: 'Lid on, but a little to one side. The first drip comes just after two minutes.', why: 'A lid that seals tight can stop the drip. If nothing falls by two and a half minutes, lift the press slightly with a spoon.' },
+    ],
+    finish: 'Drink it as it is, or mix it with water or milk.',
+  },
+  {
+    id: 'nguyen-salt', method: 'phin', by: 'Nguyen Coffee Supply', name: 'The sea salt shakerato', note: 'Iced and shaken. A pinch of salt rounds off the bitterness.', temp: '92°C', time: '5 min', grind: 'Fine, like sand', c40: 16, estimated: true, roast: 'dark',
+    source: { name: 'Nguyen Coffee Supply', url: 'https://nguyencoffeesupply.com/blogs/creative-vietnamese-coffee-drink-recipes/sea-salt-shakerato' },
+    ratio: phin(120 / 14), amount: { start: 120, min: 60, max: 240, step: 10, label: 'Water' },
+    prep: 'Set the phin on an empty cup. Add the coffee, shake it level, drop the press on and zero the scale. Find a shaker or a jar with a tight lid.',
+    total: 300, out: [[100, 0], [140, 0.12], [240, 0.75], [300, 1]],
+    steps: [
+      { at: 0, title: 'Bloom', text: 'Just enough water to sit a finger above the press.', pour: { to: 0.25, over: 10 } },
+      { at: 45, title: 'Fill', text: 'Pour up to the full weight.', pour: { to: 1, over: 20 } },
+      { at: 65, title: 'Cover and wait', text: 'Lid on. Get the ice, milk and salt out.' },
+    ],
+    finish: 'Shake 60 g of the coffee hard with ice, one and a half tablespoons of condensed milk, one of milk and a small pinch of coarse sea salt. Strain it over fresh ice.',
+  },
+  {
+    id: 'caphe-egg', method: 'phin', by: 'Vietnam Ca-phe Project', name: 'Egg coffee', aka: 'Cà phê trứng', note: 'Strong coffee under a sweet, whipped egg cream. Hot or iced.', temp: '93°C', time: '9 min', grind: 'Medium', c40: 20, estimated: true, roast: 'medium-dark',
+    source: { name: 'Vietnam Ca-phe Project', url: 'https://capheproject.squarespace.com/recipes/vietnamese-egg-coffee' },
+    ratio: { start: 120 / 25, min: 120 / 25 - 1, max: 120 / 25 + 3, step: 0.5 }, amount: { start: 120, min: 80, max: 240, step: 10, label: 'Water' },
+    prep: 'Separate two eggs, pasteurised if you can get them, because they stay raw. Rinse the phin with hot water, set it on a cup, add the coffee and zero the scale. Keep the press aside for now.',
+    total: 540, out: [[60, 0], [120, 0.1], [420, 0.8], [540, 1]],
+    steps: [
+      { at: 0, title: 'Bloom', text: 'Pour slowly and evenly, straight onto the coffee.', pour: { to: 0.25, over: 10 } },
+      { at: 35, title: 'Press and fill', text: 'Put the press in, twist it down lightly, then fill.', why: 'The recipe fills the phin to the rim. The weight here is ours, so go by your phin.', pour: { to: 1, over: 25 } },
+      { at: 60, title: 'Whip the yolks', text: 'Lid on. Whisk both yolks with two tablespoons of condensed milk, fast, for three to four minutes.' },
+      { at: 300, title: 'Whip the whites', text: 'Clean whisk. Whip the whites until they stand up, then fold two tablespoons into the yolks.' },
+    ],
+    finish: 'Spoon the cream over the coffee and dust it with cocoa. Sip through the cream before you stir.',
+  },
+  {
+    id: 'huy-coconut', method: 'phin', by: 'Hungry Huy', name: 'Coconut coffee', aka: 'Cà phê cốt dừa', note: 'Iced coffee under a frozen coconut slush. Makes two.', temp: '96°C', time: '4 min', grind: 'Fine to medium', c40: 17, estimated: 'grind', roast: 'dark',
+    source: { name: 'Hungry Huy', url: 'https://www.hungryhuy.com/icy-vietnamese-coconut-coffee/' },
+    ratio: phin(100 / 7), amount: { start: 100, min: 60, max: 200, step: 10, label: 'Water' },
+    prep: 'Blend a quarter cup of coconut cream, a quarter cup of condensed milk and two cups of ice until thick, then freeze it. Set the phin on a cup, add the coffee, put the press on and zero the scale.',
+    total: 240, out: [[20, 0], [60, 0.15], [180, 0.8], [240, 1]],
+    steps: [
+      { at: 0, title: 'Wet it', text: 'A tiny splash, so the grounds can swell.', pour: { to: 0.15, over: 8 } },
+      { at: 20, title: 'Fill', text: 'Pour the rest in.', pour: { to: 1, over: 20 } },
+      { at: 40, title: 'Cover and wait', text: 'Lid on. Three to five minutes is about right.' },
+    ],
+    finish: 'Chill the coffee for fifteen minutes or more, split it between two glasses and top each with the slush.',
   },
 ]

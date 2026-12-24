@@ -1,6 +1,6 @@
 import { withRatio, type Recipe } from './recipes'
 import type { Tweak } from './useSetup'
-import { C40, microns, reading, settle, steps, type Grinder } from './grinders'
+import { microns, reading, settle, steps, type Grinder } from './grinders'
 
 /** x: sour (-1) to bitter (1). y: thin (-1) to heavy (1). */
 export type Point = { x: number; y: number }
@@ -8,7 +8,7 @@ export type Advice = { verdict: string; lines: string[]; next: Partial<Tweak> }
 
 const DEAD = 0.25
 
-export function judge(p: Point, r: Recipe, tweak: Tweak, g: Grinder | null): Advice {
+export function judge(p: Point, r: Recipe, tweak: Tweak, g: Grinder | null, target: number, heat: number | null): Advice {
   const sour = p.x < -DEAD
   const bitter = p.x > DEAD
   const thin = p.y < -DEAD
@@ -24,7 +24,6 @@ export function judge(p: Point, r: Recipe, tweak: Tweak, g: Grinder | null): Adv
   if (sour || bitter) {
     const way = sour ? -1 : 1
     const word = sour ? 'finer' : 'coarser'
-    const target = microns(r.c40, C40)
     const now = g && settle(steps(target * tweak.grind, g), g).at
     // Past this the grind belongs to a different brewer, so something else has to change.
     const brewLimit = g && Math.round(steps(target * (sour ? 0.75 : 1.3), g))
@@ -40,7 +39,7 @@ export function judge(p: Point, r: Recipe, tweak: Tweak, g: Grinder | null): Adv
     } else if (atLimit) lines.push(`Leave the grind alone. It is already as ${sour ? 'fine' : 'coarse'} as ${limit !== brewLimit ? 'your grinder goes' : 'this brew should go'}.`)
     else lines.push(`Grind a little ${word}.`)
 
-    const other = r.method === 'cold-brew' ? (sour ? 'leave it two hours longer' : 'strain it two hours sooner') : sour ? 'use hotter water' : 'let the water cool a couple of degrees'
+    const other = r.method === 'cold-brew' ? (sour ? 'leave it two hours longer' : 'strain it two hours sooner') : heat === null ? '' : sour ? (heat >= 99 ? 'give it a little longer' : `use hotter water, about ${Math.min(100, heat + 2)}°C`) : `use cooler water, about ${heat - 2}°C`
     lines.push(atLimit ? `${other[0].toUpperCase()}${other.slice(1)} instead.` : `Still ${sour ? 'sour' : 'bitter'} after that? Then ${other}.`)
   }
   if (thin || heavy) {

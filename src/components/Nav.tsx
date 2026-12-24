@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Coffee, Image, Settings2, Smile } from 'lucide-react'
+import { BookOpen, Coffee, Image, NotebookPen, Settings2 } from 'lucide-react'
 import { Bean } from './Bean'
+import { AddButton } from './Install'
 import { INSTAGRAM } from '../data'
 
 const LINKS = [
   ['Brew', '#brew', Coffee],
   ['Recipes', '#recipes', BookOpen],
-  ['Taste', '#taste', Smile],
+  ['Log', '#log', NotebookPen],
   ['Postcard', '#postcard', Image],
   ['Grind', '#grind', Settings2],
 ] as const
@@ -33,17 +34,20 @@ export function Nav({ ready }: { ready: boolean }) {
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-50 bg-milk pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:h-16">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-5 max-[22.5rem]:px-4 sm:px-8 lg:h-16">
           <a href="#top" className="flex min-h-11 items-center gap-2" aria-label="Brewsome home">
             <Bean className="size-6 text-coffee" />
-            <span className="font-display text-2xl">brewsome</span>
+            <span className="font-display text-2xl max-[22.5rem]:text-xl">brewsome</span>
           </a>
           <nav aria-label="Main" className="hidden items-center gap-8 font-semibold lg:flex">
             {LINKS.map(([label, href]) => (
               <a key={href} href={href} aria-current={active === href ? 'true' : undefined} className={`min-w-11 py-2.5 text-center decoration-marigold decoration-[3px] underline-offset-8 hover:underline ${active === href ? 'underline' : ''}`}>{label}</a>
             ))}
           </nav>
-          <a href={INSTAGRAM} target="_blank" rel="noopener" aria-label="Follow Brewsome on Instagram" className="btn btn-ink !min-h-11 !rounded-xl !px-4 text-sm">Follow</a>
+          <div className="flex shrink-0 items-center gap-2 max-[22.5rem]:gap-1.5">
+            <AddButton className="btn btn-line !min-h-11 whitespace-nowrap !rounded-xl !px-2.5 text-sm sm:!px-4">Get app</AddButton>
+            <a href={INSTAGRAM} target="_blank" rel="noopener" aria-label="Follow Brewsome on Instagram" className="btn btn-ink !min-h-11 !rounded-xl !px-2.5 text-sm sm:!px-4">Follow</a>
+          </div>
         </div>
         <span aria-hidden="true" className="progress absolute inset-x-0 bottom-0 h-[3px] origin-left bg-marigold" />
       </header>

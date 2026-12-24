@@ -1,3 +1,6 @@
+import { handleOf } from '../people'
+import { body, compose, display, fit, type Words } from './words'
+import { roastName } from '../roast'
 import { shortName } from '../grinders'
 import { clock, grams, one, profile, recipe } from '../recipes'
 import type { Entry } from '../useSetup'
@@ -23,61 +26,11 @@ const BUTTER = '#ffe19a'
 export const HANDLE = '@brewsome.coffee'
 
 type C = CanvasRenderingContext2D
-const display = (px: number) => `400 ${px}px Gloock, Georgia, serif`
-const body = (px: number, weight = 500) => `${weight} ${px}px "Hanken Grotesk", system-ui, sans-serif`
 
 export const loadFonts = () => Promise.all([document.fonts.load(display(80)), document.fonts.load(body(40, 500)), document.fonts.load(body(40, 700))])
 
-/** Largest size at which the text fits on one line. */
 /** The display font's plus is a hairline: "1+3" would read as 13. */
 const figures = (text: string) => (text.includes('+') ? (px: number) => body(px * 0.88, 700) : display)
-
-function fit(c: C, text: string, font: (px: number) => string, px: number, width: number, min = 24) {
-  c.font = font(px)
-  while (px > min && c.measureText(text).width > width) c.font = font((px -= 2))
-  return px
-}
-
-function lines(c: C, text: string, width: number, max: number) {
-  const out: string[] = []
-  for (const para of text.split('\n')) {
-    let line = ''
-    for (let word of para.split(/\s+/)) {
-      // A word longer than the line is broken rather than allowed off the card.
-      while (c.measureText(word).width > width) {
-        let n = word.length - 1
-        while (n > 1 && c.measureText(word.slice(0, n)).width > width) n--
-        if (line) out.push(line)
-        out.push(word.slice(0, n))
-        line = ''
-        word = word.slice(n)
-      }
-      const next = line ? `${line} ${word}` : word
-      if (c.measureText(next).width > width) {
-        out.push(line)
-        line = word
-      } else line = next
-    }
-    out.push(line)
-  }
-  if (out.length <= max) return out
-  let last = out[max - 1]
-  while (last && c.measureText(`${last}…`).width > width) last = last.slice(0, -1)
-  return [...out.slice(0, max - 1), `${last.replace(/[\s.,]+$/, '')}…`]
-}
-
-/** Biggest title that wraps into the box. Returns the y below it. */
-function title(c: C, text: string, x: number, y: number, width: number, px: number, max: number) {
-  let set: string[] = []
-  for (; ; px -= 4) {
-    c.font = display(px)
-    set = lines(c, text, width, 99)
-    if (px <= 40 || (set.length <= max && text.split(/\s+/).every((w) => c.measureText(w).width <= width))) break
-  }
-  set = lines(c, text, width, max)
-  set.forEach((l, i) => c.fillText(l, x, y + px * 0.8 + i * px * 1.02))
-  return y + px * 0.8 + (set.length - 1) * px * 1.02 + px * 0.28
-}
 
 function tilted(c: C, x: number, y: number, w: number, h: number, deg: number, draw: () => void) {
   c.save()
@@ -245,7 +198,14 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
     const tw = c.measureText(text).width
     // Ends over the corner, clear of the next pour's slope.
     const tx = Math.min(Math.max(x, edge + 12, px0 - tw + px), x + w - tw)
-    if (tx < px0 + px * 2) {
+    // Where the next pour's slope climbs past the foot of this label.
+    const [from, to] = [line[i + 1], line[i + 2]]
+    let slope = Infinity
+    if (from && to && to[1] > from[1]) {
+      const [[ax, ay], [bx, by]] = [at(from), at(to)]
+      slope = ax + (bx - ax) * Math.min(1, (px * 0.4) / (ay - by))
+    }
+    if (tx < px0 + px * 2 && tx + tw < slope - 4) {
       c.fillText(text, tx, py - px * 0.4)
       edge = tx + tw
     }
@@ -262,6 +222,12 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
   c.restore()
 }
 
+const beansOf = (d: Design, e: Entry) => {
+  const beans = d.beans.trim().replace(/\s+/g, ' ')
+  if (!e.roast) return beans
+  return beans ? `${beans}, ${roastName(e.roast).toLowerCase()}` : roastName(e.roast)
+}
+
 export function rows(e: Entry): [string, string][] {
   const r = recipe(e.method)
   const espresso = r.method === 'espresso'
@@ -269,7 +235,7 @@ export function rows(e: Entry): [string, string][] {
     ['Coffee', `${grams(e.coffee)} g`],
     [espresso ? 'In the cup' : 'Water', `${Math.round(e.amount)} g${r.topUp ? ` + ${Math.round(e.amount)}` : ''}`],
     ['Grind', e.clicks === null ? r.grind : e.setting ?? `${e.clicks} click${e.clicks === 1 ? '' : 's'}`],
-    ['Heat', r.temp.replace('°', '\u200a°')],
+    ['Heat', (e.heat ?? r.temp).replace('°', '\u200a°')],
     ['Time', r.time],
   ]
 }
@@ -288,7 +254,8 @@ function sign(c: C, w: number, y: number, ink: string) {
   c.fillText(lead, (w - a - b) / 2, y)
 }
 
-export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Photo | null, art: CanvasImageSource | null) {
+/** Draws the card. Says so if part of the message had to be left off. */
+export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Photo | null, art: CanvasImageSource | null): { cut: boolean } {
   const [W, H] = SIZE[d.format]
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W
@@ -299,8 +266,9 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Phot
   const r = recipe(e.method)
   const story = d.format === 'story'
   const date = new Date(e.date)
-  const name = d.title.trim() || r.name
-  const by = r.by ? `Recipe by ${r.by}` : ''
+  const name = d.title.trim().replace(/\s+/g, ' ') || r.name
+  let cut = false
+  const words: Words = { title: name, facts: [beansOf(d, e), r.by ? `Recipe by ${handleOf(r.by)}` : ''].filter(Boolean), message: d.message, from: d.from.trim() }
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.textBaseline = 'alphabetic'
   c.textAlign = 'left'
@@ -327,21 +295,14 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Phot
       c.stroke()
 
       c.fillStyle = INK
-      let ty = title(c, name, 46, 44, mid - 86, 76, 2)
-      const facts = [d.beans.trim(), by].filter(Boolean)
-      for (const f of facts) {
-        fit(c, f, (p) => body(p, 700), 31, mid - 86)
-        c.fillText(f, 46, (ty += 38))
-      }
-      ty += 22
-      const from = d.from.trim()
-      const bottom = from ? 420 : 474
-      c.font = body(34, 500)
-      const room = Math.max(1, Math.floor((bottom - ty) / 44))
-      if (d.message.trim()) lines(c, d.message.trim(), mid - 86, room).forEach((l, i) => c.fillText(l, 46, ty + 34 + i * 44))
+      const from = words.from
+      const note = compose(c, { ...words, from: '' }, { width: mid - 82, height: (from ? 412 : 470) - 44, title: [44, 76], text: [25, 34] })
+      note.paint(46, 44)
+      cut = note.cut
       if (from) {
-        fit(c, from, display, 44, mid - 86)
-        c.fillText(from, 46, 468)
+        // Handles stay in the plain font: the display one hides underscores.
+        const px = fit(c, from, from.startsWith('@') ? (p) => body(p, 700) : (p) => (/^[\u0000-\u024f]+$/.test(from) ? display(p) : body(p * 0.86, 700)), from.startsWith('@') ? 38 : 44, mid - 86, 20)
+        c.fillText(from, 46, 456 + px * 0.25)
       }
 
       stamp(c, 768, 36, 152, 2, tone.bg === '#5a3020' ? '#f6b92f' : tone.bg, art)
@@ -366,55 +327,39 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Phot
       chart(c, e, 46, 496, 868, 124, '#f6b92f', INK, 28)
     })
     sign(c, W, story ? 1706 : 1316, tone.ink)
-    return
+    return { cut }
   }
 
   if (d.layout === 'photo') {
-    const y = story ? 900 : 598
+    // The photo is as tall as the words allow: little to say means more picture.
+    const foot = story ? 1296 : 846
+    const note = compose(c, words, { width: 940, beside: { width: 700, depth: 96 }, height: foot - 44 - (story ? 690 : 460), title: [48, story ? 112 : 96], text: [27, 36] })
+    const y = Math.round(Math.min(story ? 1060 : 690, foot - 44 - note.height))
+    cut = note.cut
     picture(c, 0, 0, W, y + 4, photo, art, d.color === 'marigold' ? BUTTER : '#fff3d6')
     c.fillStyle = tone.bg
     c.fillRect(0, y, W, H - y)
-    stamp(c, 806, y - 130, 200, 5, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
+    stamp(c, 806, y - 150, 200, 5, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
     c.fillStyle = tone.ink
-    let ty = title(c, name, 70, y + 48, 690, story ? 112 : 96, story ? 2 : 1)
-    ty = credits(c, d, by, 70, ty, 690, 34)
-    const text = d.message.trim()
-    if (text) {
-      c.font = body(35, 500)
-      const room = Math.max(1, Math.floor(((story ? 1345 : 886) - ty) / 46))
-      lines(c, text, 940, Math.min(room, 4)).forEach((l) => c.fillText(l, 70, (ty += 46)))
-    }
+    note.paint(70, y + 44)
     big(c, e, 70, story ? 1455 : 1000, 940, tone.ink)
     chart(c, e, 70, story ? 1490 : 1036, 940, story ? 130 : 150, tone.pop, tone.ink, 30)
     sign(c, W, story ? 1722 : 1306, tone.ink)
-    return
+    return { cut }
   }
 
   // Print: no photo, the brew itself is the picture.
   c.fillStyle = tone.ink
   const top = story ? 235 : 56
   stamp(c, 838, top, 172, 4, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
-  let ty = title(c, name, 70, top - 8, 730, story ? 168 : 138, 2)
-  ty = credits(c, d, by, 70, ty, 730, 36)
-  const text = d.message.trim()
-  if (text) {
-    c.font = body(38, 500)
-    // Narrower while it runs beside the stamp.
-    lines(c, text, ty > top + 190 ? 940 : 730, story ? 4 : 2).forEach((l) => c.fillText(l, 70, (ty += 50)))
-  }
   const base = story ? 1370 : 960
+  const note = compose(c, words, { width: 940, beside: { width: 730, depth: 226 }, height: base - top - (story ? 440 : 370), title: [56, story ? 168 : 138], text: [29, 38] })
+  note.paint(70, top - 8)
+  const ty = top - 8 + note.height
   chart(c, e, 70, ty + 40, 940, base - ty - 40, tone.pop, tone.ink, 40)
   big(c, e, 70, story ? 1590 : 1190, 940, tone.ink)
   sign(c, W, story ? 1706 : 1296, tone.ink)
-}
-
-/** Beans, whose recipe, who from: wraps rather than running off the card. */
-function credits(c: C, d: Design, by: string, x: number, y: number, width: number, px: number) {
-  const text = [d.beans.trim(), by, d.from.trim()].filter(Boolean).join('. ')
-  if (!text) return y
-  c.font = body(px, 700)
-  lines(c, text, width, 2).forEach((l) => c.fillText(l, x, (y += px * 1.2)))
-  return y
+  return { cut: note.cut }
 }
 
 /** Three figures across: coffee, water, grind. */
@@ -423,7 +368,7 @@ function big(c: C, e: Entry, x: number, y: number, w: number, ink: string) {
   const [coffee, water, grind] = rows(e)
   const set: [string, string][] = [
     [coffee[1], 'coffee'],
-    [water[1], r.method === 'espresso' ? 'in the cup' : r.temp === 'Cold' ? 'cold water' : `water, ${r.temp.toLowerCase().replace('°c', '°C')}`],
+    [water[1], r.method === 'espresso' ? 'in the cup' : r.temp === 'Cold' ? 'cold water' : `water, ${(e.heat ?? r.temp).toLowerCase().replace('°c', '°C')}`],
     [grind[1], e.clicks !== null && e.grinder ? shortName(e.grinder) : 'grind'],
   ]
   c.fillStyle = ink
@@ -440,13 +385,13 @@ function big(c: C, e: Entry, x: number, y: number, w: number, ink: string) {
 
 export function caption(d: Design, e: Entry) {
   const r = recipe(e.method)
-  const link = `https://brewsome.web.app/?${new URLSearchParams({ brew: r.id, amount: String(one(e.amount)), ratio: String(Math.round(e.ratio * 100) / 100) })}`
+  const link = `https://brewsome.web.app/?${new URLSearchParams({ brew: r.id, amount: String(one(e.amount)), ratio: String(Math.round(e.ratio * 100) / 100), ...(e.roast && { roast: e.roast }) })}`
   const list = rows(e).map(([k, v]) => `${k}: ${v}${k === 'Grind' && e.clicks !== null && e.grinder ? ` (${e.grinder})` : ''}`)
   return [
-    [d.title.trim() || r.name, d.beans.trim()].filter(Boolean).join(', '),
+    [d.title.trim() || r.name, beansOf(d, e)].filter(Boolean).join(', '),
     d.message.trim(),
     list.join('\n'),
-    r.by ? `Recipe by ${r.by}` : '',
+    r.by ? `Recipe by ${r.by} (${handleOf(r.by)})` : '',
     `Brewed with ${HANDLE}\nBrew the same cup: ${link}`,
     `#brewsome #${r.method.replace(/-/g, '')} #homebrew`,
   ].filter(Boolean).join('\n\n')

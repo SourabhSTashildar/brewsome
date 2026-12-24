@@ -3,15 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pause, Play, SkipForward, Volume2, VolumeX, X } from 'lucide-react'
 import { Brewer } from './Brewer'
 import { brewAt, clock, grams, pourTarget } from '../recipes'
-import type { Bench } from '../useSetup'
+import { Record } from './Record'
+import type { Bench, Entry } from '../useSetup'
 
 const LEAD_IN = 3 // seconds to pick up the kettle
 
 /** Full-screen guided brew. The clock is wall time, so a locked phone cannot slow it. */
-export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClose: () => void; onPostcard: () => void }) {
+export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench; /** Skip the timer and go straight to how it tasted. */ record: boolean; onClose: () => void; onPostcard: (e?: Entry) => void }) {
   const { recipe: r, tweak, coffee, clicks, grinder } = bench
   const dialog = useRef<HTMLDialogElement>(null)
-  const [t, setT] = useState(-LEAD_IN)
+  const [t, setT] = useState(record ? r.total : -LEAD_IN)
   const [running, setRunning] = useState(false)
   const [sound, setSound] = useState(true)
   const banked = useRef(-LEAD_IN)
@@ -92,7 +93,7 @@ export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClos
   // Three soft ticks before each change, then a clear note on it.
   const second = Math.floor(t)
   useEffect(() => {
-    if (!running && !done) return
+    if (record || (!running && !done)) return
     const marks = [...r.steps.map((s) => s.at), r.total]
     if (r.steps.some((s) => s.pour && s.at + s.pour.over === second) && !marks.includes(second)) {
       // A lower note: stop pouring.
@@ -122,15 +123,15 @@ export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClos
     jump(nextAt)
     if (wasRunning && nextAt < r.total) setTimeout(() => setRunning(true))
   }
-  const toTaste = () => {
+  const toLog = () => {
     onClose()
-    setTimeout(() => document.getElementById('taste')?.scrollIntoView())
+    setTimeout(() => document.getElementById('log')?.scrollIntoView())
   }
 
   return (
     <dialog
       ref={dialog}
-      aria-label={`${r.name}, guided brew`}
+      aria-label={record ? `${r.name}, record a brew` : `${r.name}, guided brew`}
       // Browsers may force the dialog shut on a second Escape without asking.
       onKeyDown={(e) => {
         // The first Escape pauses; it should never throw away a brew in progress.
@@ -151,12 +152,12 @@ export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClos
         <div className="relative z-10 flex items-center justify-between gap-4">
           <p className="font-semibold">{r.name} <span className="font-normal">{grams(coffee)} g coffee, {Math.round(tweak.amount)} g {espresso ? 'in the cup' : 'water'}</span></p>
           <div className="flex gap-2">
-            <button type="button" className="round" aria-pressed={sound} aria-label="Sound" onClick={() => setSound(!sound)}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
-            <button type="button" className="round" aria-label="Close guided brew" onClick={onClose}><X size={20} /></button>
+            {!done && <button type="button" className="round" aria-pressed={sound} aria-label="Sound" onClick={() => setSound(!sound)}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>}
+            <button type="button" className="round" aria-label={record ? 'Close' : 'Close guided brew'} onClick={onClose}><X size={20} /></button>
           </div>
         </div>
 
-        <div className="relative z-10 mt-4 flex gap-1.5" aria-hidden="true">
+        {!done && <div className="relative z-10 mt-4 flex gap-1.5" aria-hidden="true">
           {r.steps.map((s, i) => {
             const end = r.steps[i + 1]?.at ?? r.total
             return (
@@ -165,27 +166,23 @@ export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClos
               </span>
             )
           })}
-        </div>
+        </div>}
 
+        {done ? <Record bench={bench} timed={!record} onPostcard={onPostcard} onLog={toLog} onAgain={() => jump(-LEAD_IN)} /> : (
         <div className="grid flex-1 grid-rows-[minmax(0,1fr)_auto] items-center gap-4 py-4 wide:grid-cols-2 wide:grid-rows-1 lg:gap-16">
           <div className="relative grid h-full min-h-56 place-items-center wide:min-h-0">
             <div aria-hidden="true" className="absolute left-1/2 top-1/2 size-[min(80vw,44svh,36rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-marigold lg:size-[min(40vw,36rem)]" />
-            <Brewer kettle={!espresso} method={r.method} state={state} flipped={shown >= (r.flipAt ?? 0)} time={clock(shown)} weight={`${reading} g`} className="relative h-[38svh] w-auto wide:h-[min(78svh,62vw)]" />
+            <Brewer kettle={!espresso} milk={r.milk} method={r.method} state={state} flipped={shown >= (r.flipAt ?? 0)} time={clock(shown)} weight={`${reading} g`} className="relative h-[38svh] w-auto wide:h-[min(78svh,62vw)]" />
           </div>
 
           <div className="pb-2">
             {!started ? (
               <>
                 <h2 className="text-5xl sm:text-7xl">Ready?</h2>
-                <p className="mt-4 max-w-[44ch] text-lg leading-relaxed sm:text-xl">{r.prep}{clicks !== null && grinder && ` Grind: ${spoken(clicks, grinder)}.`} You get three seconds to pick up the kettle.</p>
+                <p className="mt-4 max-w-[44ch] text-lg leading-relaxed sm:text-xl">{r.prep}{clicks !== null && grinder && ` Grind: ${spoken(clicks, grinder)}.`}{bench.heat !== null && ` Water: ${bench.heatText.toLowerCase().replace('°c', '°C')}.`} You get three seconds to pick up the kettle.</p>
               </>
             ) : t < 0 ? (
               <h2 className="text-8xl sm:text-9xl" aria-live="assertive">{Math.ceil(-t)}</h2>
-            ) : done ? (
-              <>
-                <h2 className="text-5xl sm:text-7xl short:text-4xl" aria-live="polite">Done.</h2>
-                <p className="mt-4 max-w-[44ch] text-lg leading-relaxed sm:text-xl">{r.finish}</p>
-              </>
             ) : (
               <>
                 <h2 className="text-5xl sm:text-7xl short:text-4xl" aria-live="polite">{step.title}</h2>
@@ -210,13 +207,6 @@ export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClos
             )}
 
             <div className="mt-5 flex flex-wrap gap-3 sm:mt-7">
-              {done ? (
-                <>
-                  <button type="button" className="btn btn-ink !min-h-14 text-lg" onClick={onPostcard}>Make a postcard</button>
-                  <button type="button" className="btn btn-line !min-h-14" onClick={toTaste}>How did it taste?</button>
-                  <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold underline underline-offset-4" onClick={() => jump(-LEAD_IN)}>Brew again</button>
-                </>
-              ) : (
                 <>
                   <button type="button" data-main className="btn btn-ink !min-h-14 min-w-36 text-lg" onClick={toggle}>
                     {running ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
@@ -226,10 +216,10 @@ export function BrewAlong({ bench, onClose, onPostcard }: { bench: Bench; onClos
                     <button type="button" className="btn btn-line !min-h-14" onClick={skip}><SkipForward size={19} /> Next step</button>
                   )}
                 </>
-              )}
             </div>
           </div>
         </div>
+        )}
       </div>
     </dialog>
   )

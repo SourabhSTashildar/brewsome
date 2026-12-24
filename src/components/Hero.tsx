@@ -63,7 +63,7 @@ export function Hero() {
               </span>
             </h1>
             <p className="mt-6 max-w-[40ch] text-lg leading-snug sm:mt-11 short:!mt-4 short:!text-base short:!leading-snug sm:text-xl sm:leading-relaxed">
-              Pick a brew, say how much you want, and get talked through every pour. Then send it as a postcard.
+              Pick a brew, say how much you want, and get talked through every pour. Then share it as a postcard, or save it for future reference.
             </p>
             <div className="mt-5 flex flex-wrap gap-3 sm:mt-8 short:!mt-4">
               <a href="#brew" className="btn btn-ink">Start a brew</a>
