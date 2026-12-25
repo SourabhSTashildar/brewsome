@@ -1,3 +1,4 @@
+import { useBack } from '../useBack'
 import { Scene } from './Scene'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Ellipsis, EllipsisVertical, ExternalLink, Plus, Share, SquarePlus, X } from 'lucide-react'
@@ -41,6 +42,7 @@ function Steps({ onClose }: { onClose: () => void }) {
   const where = place()
   const { intro, steps } = STEPS[where]
   const url = `${location.origin}${location.pathname}`
+  useBack(onClose)
   useEffect(() => {
     const el = ref.current!
     el.showModal()

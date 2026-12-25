@@ -1,3 +1,4 @@
+import { useBack } from '../useBack'
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { GRIDS, MOST, type Cell } from './collage'
 import { ArrowLeft, AtSign, Check, Copy, Download, Image as Wallpaper, ImagePlus, Send, Trash2, X } from 'lucide-react'
@@ -43,7 +44,7 @@ const Mini = ({ cells }: { cells: Cell[] }) => (
 function Thumb({ photo }: { photo: Photo }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const c = ref.current!.getContext('2d')!
+    const c = ref.current!.getContext('2d', { willReadFrequently: true })!
     const k = Math.max(112 / photo.w, 112 / photo.h)
     c.drawImage(photo.image, (112 - photo.w * k) / 2, (112 - photo.h * k) / 2, photo.w * k, photo.h * k)
   }, [photo.image, photo.w, photo.h])
@@ -174,7 +175,7 @@ export function Maker({ entry, onSent, onClose }: { entry: Entry; /** Shared or 
       const small = document.createElement('canvas')
       small.width = Math.round(img.naturalWidth * k)
       small.height = Math.round(img.naturalHeight * k)
-      small.getContext('2d')!.drawImage(img, 0, 0, small.width, small.height)
+      small.getContext('2d', { willReadFrequently: true })!.drawImage(img, 0, 0, small.width, small.height)
       return { image: small, w: small.width, h: small.height, x: 0, y: 0, zoom: 1 }
     } catch {
       return null
@@ -262,6 +263,11 @@ export function Maker({ entry, onSent, onClose }: { entry: Entry; /** Shared or 
   const leave = () => {
     if (work.every((w, i) => w === safe.current[i]) || confirm('Close this postcard? You have not shared or saved it, so your changes will be lost.')) onClose()
   }
+  const goBack = () => {
+    if (hold) setHold('')
+    else leave()
+  }
+  useBack(goBack)
   const remember = (f: File) => {
     onSent()
     rememberHandle(tidyHandle(design.from))
@@ -337,8 +343,13 @@ export function Maker({ entry, onSent, onClose }: { entry: Entry; /** Shared or 
         // The file picker's own cancel event bubbles up here too.
         if (e.target !== dialog.current) return
         e.preventDefault()
-        if (hold) setHold('')
-        else leave()
+        goBack()
+      }}
+      onClose={(e) => {
+        // Forced shut by the browser: open it again and ask.
+        if (e.target !== dialog.current || dialog.current.open) return
+        dialog.current.showModal()
+        goBack()
       }}
       className="edges m-0 h-dvh max-h-none w-screen max-w-none bg-milk text-ink"
     >
@@ -369,11 +380,11 @@ export function Maker({ entry, onSent, onClose }: { entry: Entry; /** Shared or 
             onPointerMove={(e) => move(e.pointerId, e.clientX, e.clientY)}
             onPointerUp={(e) => touches.current.delete(e.pointerId)}
             onPointerCancel={(e) => touches.current.delete(e.pointerId)}
-            className={`max-h-[calc(38dvh-1.5rem)] max-w-full wide:max-h-[calc(100dvh-1.5rem)] rounded-lg shadow-xl shadow-ink/25 lg:max-h-[calc(100dvh-5rem)] ${(photos.length && !noPhoto) || back ? 'cursor-move touch-none' : ''}`}
+            className={`max-h-[calc(38dvh-1.5rem)] max-w-full wide:max-h-[calc(100dvh-1.5rem)] rounded-lg shadow-xl shadow-ink/25 lg:!max-h-[calc(100dvh-5rem)] ${(photos.length && !noPhoto) || back ? 'cursor-move touch-none' : ''}`}
           />
         </div>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 wide:col-start-2 lg:px-8">
+        <div className="relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 wide:col-start-2 lg:px-8">
           <div>
             <input ref={picker} type="file" accept="image/*" multiple aria-label="Photos" className="hidden" onChange={(e) => { load([...(e.target.files ?? [])]); e.target.value = '' }} />
             <input ref={backPicker} type="file" accept="image/*" aria-label="Background picture" className="hidden" onChange={(e) => { loadBack(e.target.files?.[0]); e.target.value = '' }} />

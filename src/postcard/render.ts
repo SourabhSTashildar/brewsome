@@ -357,7 +357,8 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
     canvas.width = W
     canvas.height = H
   }
-  const c = canvas.getContext('2d')!
+  // Drawn without the graphics chip: a bad driver leaves an Android card blank, and says nothing.
+  const c = canvas.getContext('2d', { willReadFrequently: true })!
   const tone: Theme = THEMES[d.theme]
   const { pen } = tone
   const faint = `${pen}59`

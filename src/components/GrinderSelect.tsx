@@ -1,3 +1,4 @@
+import { useBack } from '../useBack'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
 import { CUSTOM, findGrinder, GRINDERS, type Grinder } from '../grinders'
@@ -12,6 +13,7 @@ function Picker({ label, id, onPick, onClose }: { label: string; id: string; onP
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<(typeof KINDS)[number]>('All')
   const title = useId()
+  useBack(onClose)
 
   useEffect(() => {
     const el = box.current!

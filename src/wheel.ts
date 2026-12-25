@@ -10,7 +10,7 @@ export function drawWheel(canvas: HTMLCanvasElement) {
   const { w, h, scale } = WHEEL
   canvas.width = w * scale
   canvas.height = h * scale
-  const c = canvas.getContext('2d')!
+  const c = canvas.getContext('2d', { willReadFrequently: true })!
   c.scale(scale, scale)
   c.fillStyle = MILK
   c.fillRect(0, 0, w, h)

@@ -4,6 +4,7 @@ import { Pause, Play, SkipForward, Volume2, VolumeX, X } from 'lucide-react'
 import { Brewer } from './Brewer'
 import { brewAt, clock, grams, pourTarget } from '../recipes'
 import { Record } from './Record'
+import { useBack } from '../useBack'
 import type { Bench, Entry } from '../useSetup'
 
 const LEAD_IN = 3 // seconds to pick up the kettle
@@ -130,6 +131,12 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
     const ask = !done ? t > 0 && 'Stop this brew? It will not be saved to your log.' : unsaved.current && 'Close without saving? This brew will not be in your log.'
     if (!ask || confirm(ask)) onClose()
   }
+  /** Back, Android's back gesture and the like: the first one pauses. */
+  const back = () => {
+    if (running) setRunning(false)
+    else leave()
+  }
+  useBack(back)
   const toLog = () => {
     onClose()
     setTimeout(() => document.getElementById('log')?.scrollIntoView())
@@ -146,12 +153,15 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
         e.preventDefault()
         setRunning(false)
       }}
-      onClose={() => !dialog.current?.open && onClose()}
+      onClose={() => {
+        // Forced shut by the browser: open it again and ask.
+        if (dialog.current?.open !== false) return
+        dialog.current.showModal()
+        back()
+      }}
       onCancel={(e) => {
-        // Android's back gesture arrives here.
         e.preventDefault()
-        if (running) setRunning(false)
-        else leave()
+        back()
       }}
       className="edges m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-butter text-ink"
     >

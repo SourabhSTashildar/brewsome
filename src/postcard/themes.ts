@@ -156,7 +156,7 @@ export const isTheme = (x: unknown): x is ThemeId => typeof x === 'string' && Ob
 
 /** A theme at thumbnail size: its scene, a print and a note. */
 export function swatch(canvas: HTMLCanvasElement, id: ThemeId) {
-  const c = canvas.getContext('2d')!
+  const c = canvas.getContext('2d', { willReadFrequently: true })!
   const t: Theme = THEMES[id]
   const [w, h] = [1080, 1080]
   c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
