@@ -1,104 +1,81 @@
-import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Play, Search } from 'lucide-react'
-import { Brewer } from './Brewer'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { Picture } from './Picture'
 import { Profile } from './Profile'
-import { Shoutout } from './Shoutout'
-import { SectionHead } from './SectionHead'
-import { brewAt, CLASSICS, clock, grams, RECIPES, type MethodId, type Recipe } from '../recipes'
-import { handleOf, PEOPLE, type Person } from '../people'
+import { brewer, CLASSICS, clock, DRINKS, DRIPPERS, grams, inDripper, METHOD, RECIPES, recipesFor, type Recipe } from '../recipes'
+import { dripper } from '../drippers'
+import { handleOf } from '../people'
 import { useCentred } from '../useCentred'
-import type { Bench } from '../useSetup'
 
-// The famous ones first; ours close the row.
-const ALL: Recipe[] = [...CLASSICS, ...RECIPES]
+// The famous ones first; the standard ones close the row.
+const ALL: Recipe[] = [...CLASSICS, ...RECIPES.filter((r) => !r.drink), ...DRINKS]
+export const COUNT = ALL.length
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-const methodName = (id: MethodId) => RECIPES.find((r) => r.method === id)!.name
-const INDEX = new Map(ALL.map((r) => [r.id, plain([r.name, r.aka, r.by ?? 'brewsome house our', r.by && handleOf(r.by), r.note, methodName(r.method), r.grind, r.temp, r.source?.name].join(' '))]))
+const INDEX = new Map(ALL.map((r) => [r.id, plain([r.name, r.aka, r.by ?? 'standard', r.by && handleOf(r.by), r.note, METHOD[r.method].name, r.dripper && dripper(r.dripper).name, r.drink?.adds.map((a) => a.name).join(' '), r.grind, r.temp, r.source?.name].join(' '))]))
 
-/** All recipes in one row: follows the brewer chosen above, or searches everything. */
-export function Recipes({ bench }: { bench: Bench }) {
-  const method = bench.recipe.method
-  // A choice made here lasts until the brewer above changes.
-  const [pick, setPick] = useState<{ under: MethodId; show: MethodId | 'all' } | null>(null)
-  const [query, setQuery] = useState('')
-  const row = useRef<HTMLUListElement>(null)
-  const show = pick?.under === method ? pick.show : method
+/** Whether some word begins with this one, so "da" does not find "standard". */
+const starts = (text: string, w: string) => text.startsWith(w) || [' ', '-', '@', '.', '(', ':'].some((c) => text.includes(c + w))
+/** Every recipe that has all the words, best match first. Null when nothing was typed. */
+export function search(query: string): Recipe[] | null {
   const words = plain(query).split(/\s+/).filter(Boolean)
-  const chips = useCentred<HTMLDivElement>(show)
+  if (!words.length) return null
   const phrase = words.join(' ')
   const exact = (r: Recipe) => Number(INDEX.get(r.id)!.includes(phrase))
-  // With nothing typed every recipe scores the same, so the order stays put.
-  const found: Recipe[] = ALL.filter((r) => (words.length ? words.every((w) => INDEX.get(r.id)!.includes(w)) : show === 'all' || r.method === show)).sort((a, b) => exact(b) - exact(a))
+  const hits = ALL.filter((r) => words.every((w) => starts(INDEX.get(r.id)!, w))).sort((a, b) => exact(b) - exact(a))
+  if (hits.length) return hits
+  // A dripper that only borrows recipes: show those, set up for it.
+  const own = DRIPPERS.find((d) => plain(d.name).includes(phrase))
+  return own ? recipesFor(own.id).map((r) => inDripper(r, own.id)) : []
+}
 
-  const choose = (id: string) => {
-    bench.update({ method: id })
-    requestAnimationFrame(() => document.getElementById('recipe')?.scrollIntoView())
-  }
+type Props = { recipes: Recipe[]; /** The open recipe, in the dripper it is set up for. */ value: Recipe; onPick: (r: Recipe) => void; label: string; heading: string; /** Results come from every brewer, so each card says which. */ mixed?: boolean }
+
+/** The recipes to choose from, side by side. The chosen one opens right below. */
+export function RecipeRow({ recipes, value, onPick, label, heading, mixed }: Props) {
+  const row = useCentred<HTMLDivElement>(`${value.id} ${value.dripper}`)
+  const [more, setMore] = useState(false)
+  // Arrows only when there is something to scroll to.
+  useEffect(() => {
+    const el = row.current
+    if (!el) return
+    const look = () => setMore(el.scrollWidth > el.clientWidth + 4)
+    look()
+    const ro = new ResizeObserver(look)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [row, recipes.length])
   const slide = (way: 1 | -1) => row.current!.scrollBy({ left: way * row.current!.clientWidth * 0.8, behavior: 'smooth' })
-  const filter = (next: MethodId | 'all') => {
-    setPick({ under: method, show: next })
-    setQuery('')
-  }
-
   return (
-    <section id="recipes" className="overflow-hidden bg-river py-16 sm:py-24">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <SectionHead title="Find your recipe" sub="Famous ones and ours, timed and scaled to your cup. Pick one and we will talk you through it." />
-          <label className="relative block w-full sm:w-80">
-            <span className="sr-only">Search all recipes</span>
-            <Search size={19} aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2" />
-            <input type="search" className="field !pl-11 font-medium" placeholder="Search recipes or people" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-        </div>
-        <div ref={chips} role="group" aria-label="Show recipes for" className="relative -mx-5 mt-6 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-1">
-          {[...RECIPES.map((r) => [r.method, r.name] as const), ['all', 'All'] as const].map(([id, name]) => {
-            const on = !words.length && show === id
-            return <button key={id} type="button" data-on={on || undefined} aria-pressed={on} onClick={() => filter(id)} className={`min-h-11 shrink-0 cursor-pointer rounded-xl px-4 font-semibold transition-colors ${on ? 'bg-ink text-milk' : 'bg-milk/70 hover:bg-butter'}`}>{name}</button>
-          })}
-        </div>
-        <div className="mt-5 flex min-h-11 items-center justify-between gap-4">
-          <p role="status">{found.length ? `${found.length} recipe${found.length === 1 ? '' : 's'}${words.length ? ' found' : ''}` : 'Nothing matches that.'}</p>
-          {found.length > 1 && (
-            <div className="hidden gap-2 sm:flex">
-              <button type="button" className="round" aria-label="Earlier recipes" onClick={() => slide(-1)}><ArrowLeft size={18} /></button>
-              <button type="button" className="round" aria-label="More recipes" onClick={() => slide(1)}><ArrowRight size={18} /></button>
-            </div>
-          )}
-        </div>
-        {found.length ? (
-          <ul ref={row} aria-label="Recipes" key={words.length ? query : show} className="-mx-5 mt-2 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:scroll-px-8 sm:px-8">
-            {found.map((r) => (
-              <li key={r.id} className={`relative flex w-[17.5rem] shrink-0 snap-start flex-col rounded-2xl p-5 ${r.id === bench.recipe.id ? 'bg-butter' : 'bg-milk'}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{r.by ?? 'Our recipe'}</p>
-                    <h3 className="mt-0.5 text-[1.6rem] leading-[1.1]">{r.name}</h3>
-                    {r.aka && <p lang="vi" className="mt-1 text-[.95rem] leading-snug">{r.aka}</p>}
-                  </div>
-                  <Brewer bare milk={r.milk} method={r.method} flipped={r.method === 'aeropress' && !!r.by} state={brewAt(r, r.ratio.start, r.total ? r.total * (r.method === 'aeropress' ? 0.92 : 0.6) : 1)} className="h-20 w-auto shrink-0" />
-                </div>
-                {r.by && <Shoutout to={r.by} className="text-[.95rem]" />}
-                <p className={`leading-snug ${r.by ? '' : 'mt-2'}`}>{r.note}</p>
-                <div className="mt-auto pt-4">
-                  {r.total > 0 && <Profile recipe={r} className="h-11 w-full border-b-2 border-ink" />}
-                  <p className="mt-2 flex justify-between gap-3 text-[.95rem] font-medium tabular-nums"><span>{grams(r.amount.start / r.ratio.start)} g to {r.amount.start} g</span><span>{r.total ? clock(r.total) : r.time}</span></p>
-                  <button type="button" className="btn btn-ink mt-3 w-full !min-h-11" onClick={() => choose(r.id)}><Play size={16} fill="currentColor" /> {r.id === bench.recipe.id ? 'On your bench' : 'Use this'}<span className="sr-only"> recipe: {r.name}{r.by && ` by ${r.by}`}</span></button>
-                  {r.source ? <a href={r.source.url} target="_blank" rel="noopener" className="mt-1 inline-flex min-h-11 items-center gap-1 text-[.95rem] font-medium underline underline-offset-4">From {r.source.name}<ArrowUpRight size={16} /></a> : <p className="mt-1 flex min-h-11 items-center text-[.95rem]">From the Brewsome kitchen</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <button type="button" className="btn btn-line mt-2" onClick={() => filter('all')}>Show all recipes</button>
+    <div className="mt-6">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <h3 className="font-sans text-lg font-semibold" role="status">{heading}</h3>
+        {more && (
+          <div className="hidden shrink-0 gap-2 sm:flex">
+            <button type="button" className="round" aria-label="Earlier recipes" onClick={() => slide(-1)}><ArrowLeft size={18} /></button>
+            <button type="button" className="round" aria-label="More recipes" onClick={() => slide(1)}><ArrowRight size={18} /></button>
+          </div>
         )}
-        <div className="mt-4 border-t border-ink/20 pt-4">
-          <h3 className="text-2xl">Recipe shout-outs</h3>
-          <ul className="-mx-5 flex gap-x-6 overflow-x-auto whitespace-nowrap px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-            {(Object.keys(PEOPLE) as Person[]).map((p) => <li key={p}><Shoutout to={p} /></li>)}
-          </ul>
-        </div>
       </div>
-    </section>
+      <div ref={row} role="radiogroup" aria-label={label} className="relative -mx-5 mt-1.5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 py-1 [scrollbar-width:none] sm:-mx-8 sm:scroll-px-8 sm:px-8">
+        {recipes.map((r) => {
+          const on = r.id === value.id && r.dripper === value.dripper
+          return (
+            <label key={r.id} data-on={on || undefined} className={`relative flex w-60 shrink-0 cursor-pointer snap-start flex-col rounded-2xl p-4 leading-snug transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-coffee ${on ? 'bg-marigold' : 'bg-sand/60 hover:bg-butter'}`}>
+              <input type="radio" name="recipe" className="sr-only" checked={on} onChange={() => onPick(r)} />
+              <span className={`font-display text-[1.4rem] leading-[1.1] ${mixed || r.drink ? 'pr-14' : ''}`}>{r.name}</span>
+              {r.aka && <span lang="vi" className="mt-1 text-[.95rem]">{r.aka}</span>}
+              {(r.by || !r.source) && <span className={`mt-1 font-semibold ${mixed || r.drink ? 'pr-14' : ''}`}>{r.by ?? 'Standard'}</span>}
+              {mixed && <span className="pr-14 text-[.95rem]">{brewer(r)}</span>}
+              {(mixed || r.drink) && <Picture recipe={r} className="absolute right-3 top-3 h-14 w-12" />}
+              <span className={`mb-3 mt-1 text-[.95rem] ${r.drink && !mixed ? 'pr-14' : ''}`}>{r.note}</span>
+              <span className="mt-auto block">
+                {r.total > 0 && <Profile recipe={r} className={`h-8 w-full border-b-2 border-ink ${on ? '[&>path:first-child]:fill-milk' : ''}`} />}
+                <span className="mt-1.5 flex justify-between gap-3 text-[.95rem] font-medium tabular-nums"><span>{grams(r.amount.start / r.ratio.start)} g to {r.amount.start} g</span><span>{r.total ? clock(r.total) : r.drink ? `${r.drink.cup} ml cup` : r.time}</span></span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+    </div>
   )
 }

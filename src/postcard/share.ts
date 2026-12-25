@@ -18,8 +18,13 @@ export function download(file: Blob, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(file)
   a.download = name
+  // Some Android browsers ignore a link that is not on the page.
+  a.hidden = true
+  document.body.append(a)
   a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  a.remove()
+  // Phones may ask where to save, or ask permission, first. The file has to outlive that.
+  setTimeout(() => URL.revokeObjectURL(a.href), 10 * 60_000)
 }
 
 export const fileName = (title: string) => `brewsome-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'postcard'}.jpg`

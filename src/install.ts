@@ -31,9 +31,10 @@ export const useInstall = () => useSyncExternalStore((f) => (subs.add(f), () => 
 
 /** Where someone has to do it by hand, and so which steps to show. */
 export type Place = 'ios' | 'ios-inside' | 'android' | 'android-inside' | 'mac-safari' | 'firefox' | 'computer'
+/** Instagram, Facebook and others open links in a browser of their own, which cannot install or download. */
+export const insideApp = (ua = navigator.userAgent) => /Instagram|FBAN|FBAV|FB_IAB|Threads|Barcelona|Snapchat|LinkedInApp|; wv\)/.test(ua)
 export function place(ua = navigator.userAgent, touch = navigator.maxTouchPoints): Place {
-  // Instagram, Facebook and others open links in a browser of their own, which cannot add anything.
-  const inside = /Instagram|FBAN|FBAV|FB_IAB|Threads|Barcelona|Snapchat|LinkedInApp|; wv\)/.test(ua)
+  const inside = insideApp(ua)
   // iPads call themselves Macs, but only they have a touch screen.
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return inside ? 'ios-inside' : 'ios'
   if (/Android/.test(ua)) return inside ? 'android-inside' : 'android'

@@ -128,7 +128,7 @@ export function Grind({ mine }: { mine: string }) {
   return (
     <section id="grind" className="overflow-hidden bg-river py-20 sm:py-32">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <SectionHead title="Speak every grinder" sub="Recipe written for a grinder you don't own? Translate its setting to yours." />
+        <SectionHead title="Speak every grinder" tag="The Grind Translator!" sub="Recipe written for a grinder you don't own? Translate its setting to yours." />
 
         <div className="mt-10 grid items-end gap-x-3 gap-y-4 sm:mt-16 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-6">
           <GrinderSelect label="The recipe uses" id={from.id} custom={from.custom} onChange={changeFrom} />

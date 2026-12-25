@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import { Image } from 'lucide-react'
+import { lazy, Suspense, useId, useState } from 'react'
+import { Check, Image } from 'lucide-react'
 import { Shoutout } from './Shoutout'
 import { TastePad } from './TastePad'
 import { FAMILIES } from '../flavours'
@@ -8,7 +8,20 @@ import { roastName } from '../roast'
 import { judge, type Point } from '../taste'
 import type { Bench, Entry } from '../useSetup'
 
-type Props = { bench: Bench; /** Straight from the timer, rather than logged by hand. */ timed: boolean; onPostcard: (e?: Entry) => void; onAgain: () => void; onLog: () => void }
+const Preview = lazy(() => import('../postcard/Preview').then((m) => ({ default: m.Preview })))
+
+/** Where you are between the last drop and the postcard. */
+function Trail({ at }: { at: 1 | 2 }) {
+  return (
+    <ol aria-label="Progress" className="flex items-center gap-2 font-semibold">
+      {['Brew', 'Taste', 'Share'].map((name, i) => (
+        <li key={name} aria-current={i === at ? 'step' : undefined} className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${i === at ? 'bg-ink text-milk' : i < at ? 'bg-marigold' : 'ring-1 ring-ink/30 ring-inset'}`}>{i < at && <Check size={15} aria-label="Done:" />}{name}</li>
+      ))}
+    </ol>
+  )
+}
+
+type Props = { bench: Bench; /** Straight from the timer, rather than logged by hand. */ timed: boolean; onPostcard: (e: Entry) => void; onAgain: () => void; onLog: () => void }
 
 /** The last step of a brew: how it tasted, what to change, and into the log. */
 export function Record({ bench, timed, onPostcard, onAgain, onLog }: Props) {
@@ -34,8 +47,10 @@ export function Record({ bench, timed, onPostcard, onAgain, onLog }: Props) {
 
   if (saved) {
     return (
-      <div className="mx-auto grid w-full max-w-2xl flex-1 content-center py-10">
-        <h2 tabIndex={-1} ref={(el) => el?.focus()} className="text-5xl outline-none sm:text-7xl">Saved.</h2>
+      <div className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-10 py-8 wide:grid-cols-[1.1fr_.9fr] lg:gap-16">
+        <div>
+        <Trail at={2} />
+        <h2 tabIndex={-1} ref={(el) => { el?.focus({ preventScroll: true }); el?.closest('dialog')?.scrollTo(0, 0) }} className="mt-5 text-5xl outline-none sm:text-7xl">Saved. Now share it.</h2>
         <p className="mt-4 text-lg leading-relaxed sm:text-xl">
           {saved.advice ? `Your next ${spoken(r)} is already adjusted:` : saved.verdict ? 'Brew it exactly like that again.' : 'It is in your log for next time.'}
         </p>
@@ -46,6 +61,8 @@ export function Record({ bench, timed, onPostcard, onAgain, onLog }: Props) {
           <button type="button" className="btn btn-line !min-h-14" onClick={onLog}>See my log</button>
           {timed && <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold underline underline-offset-4" onClick={onAgain}>Brew again</button>}
         </div>
+        </div>
+        <Suspense fallback={<div className="aspect-[10/11] w-full" />}><Preview entry={saved} mine /></Suspense>
       </div>
     )
   }
@@ -53,7 +70,8 @@ export function Record({ bench, timed, onPostcard, onAgain, onLog }: Props) {
   return (
     <div className="grid flex-1 content-start gap-x-16 gap-y-7 py-5 wide:grid-cols-2 lg:content-center">
       <div>
-        <h2 tabIndex={-1} ref={(el) => { if (el && !el.dataset.met) { el.dataset.met = '1'; el.focus() } }} className="text-5xl outline-none sm:text-6xl">{timed ? 'Done. How was it?' : 'How was it?'}</h2>
+        <Trail at={1} />
+        <h2 tabIndex={-1} ref={(el) => { if (el && !el.dataset.met) { el.dataset.met = '1'; el.focus({ preventScroll: true }) } }} className="mt-5 text-5xl outline-none sm:text-6xl">{timed ? 'Done. How was it?' : 'How was it?'}</h2>
         <p className="mt-3 max-w-[46ch] text-lg leading-relaxed">{timed && r.finish} Drag the dot to where it landed.</p>
         <div className="mt-5 max-w-md"><TastePad point={point} onChange={setPoint} /></div>
       </div>
@@ -88,7 +106,7 @@ export function Record({ bench, timed, onPostcard, onAgain, onLog }: Props) {
           <datalist id={`${id}-beans`}>{beans.map((b) => <option key={b} value={b} />)}</datalist>
         </label>
         <p className="text-[.95rem] leading-snug">
-          Saving {grams(bench.coffee)} g to {Math.round(tweak.amount)} g{bench.setting && `, ${bench.setting} on ${grinder!.name}`}{heat !== null && `, ${bench.heatText.toLowerCase().replace('°c', '°C')}`}{r.total > 0 && `, ${clock(r.total)}`}{roast && `, ${roastName(roast).toLowerCase()}`}.
+          Saving {grams(bench.coffee)} g to {Math.round(tweak.amount)} g{r.drink && ' espresso'}{bench.setting && `, ${bench.setting} on ${grinder!.name}`}{heat !== null && `, ${bench.heatText.toLowerCase().replace('°c', '°C')}`}{r.total > 0 && `, ${clock(r.total)}`}{roast && `, ${roastName(roast).toLowerCase()}`}.
         </p>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn btn-ink !min-h-14 text-lg" onClick={save}>{changes ? 'Save and adjust my recipe' : 'Save to my log'}</button>

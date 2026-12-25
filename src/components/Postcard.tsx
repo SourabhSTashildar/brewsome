@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Share2, Trash2 } from 'lucide-react'
+import { Image, Play, Share2, Trash2 } from 'lucide-react'
 import { SectionHead } from './SectionHead'
 import { changed, drop, list, type Kept } from '../postcard/album'
 import { canShare, download, fileName, share } from '../postcard/share'
-import type { Bench } from '../useSetup'
+import { recipeOf } from '../own'
+import type { Bench, Entry } from '../useSetup'
 
 const Preview = lazy(() => import('../postcard/Preview').then((m) => ({ default: m.Preview })))
 
@@ -71,10 +72,12 @@ function Album() {
   )
 }
 
-export function Postcard({ bench, onMake }: { bench: Bench; onMake: () => void }) {
+/** What the postcards are and where they come from. One is always made from a brew, never from nothing. */
+export function Postcard({ bench, onMake }: { bench: Bench; onMake: (e: Entry) => void }) {
   const spot = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false)
-  const { recipe: r, tweak, clicks } = bench
+  const { recipe: r, tweak, clicks, diary, own } = bench
+  const last = diary.length ? diary[0] : null
   // The samples cost nothing until someone scrolls towards them.
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '600px' })
@@ -82,15 +85,27 @@ export function Postcard({ bench, onMake }: { bench: Bench; onMake: () => void }
     return () => io.disconnect()
   }, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sample = useMemo(() => bench.current(), [r.id, tweak.amount, tweak.ratio, clicks])
+  const sample = useMemo(() => last ?? bench.current(), [last, r.id, r.dripper, tweak.amount, tweak.ratio, clicks, own])
   return (
     <section id="postcard" className="overflow-hidden bg-marigold py-20 sm:py-32">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
           <div>
-            <SectionHead title={'Good cup?\nSend a postcard.'} />
-            <p className="mt-5 max-w-[44ch] text-lg leading-relaxed sm:text-xl">Your photo, your recipe, one card. Post it to Instagram as a story or a post, and keep every brew in your own album.</p>
-            <button type="button" className="btn btn-ink mt-7 !min-h-14 text-lg" onClick={onMake}><Image size={20} /> Make a postcard</button>
+            <SectionHead title={'Good cup?\nSend the recipe.'} />
+            <p className="mt-5 max-w-[44ch] text-lg leading-relaxed sm:text-xl">Every brew ends with a postcard: your photo and the exact recipe on one card, so a friend can make the same cup. Post it to Instagram as a story or a post.</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              {last ? (
+                <>
+                  <button type="button" className="btn btn-ink !min-h-14 text-lg" onClick={() => onMake(last)}><Image size={20} className="shrink-0" /> <span className="py-2 text-left leading-tight">Postcard of your last brew<span className="block text-sm font-medium">{recipeOf(last).name}, {new Date(last.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></span></button>
+                  <a href="#brew" className="btn btn-line !min-h-14">Brew another</a>
+                </>
+              ) : (
+                <>
+                  <a href="#brew" className="btn btn-ink !min-h-14 text-lg"><Play size={19} fill="currentColor" /> Brew one first</a>
+                  <a href="#own" className="btn btn-line !min-h-14">Write my own recipe</a>
+                </>
+              )}
+            </div>
             <p className="mt-4 max-w-[44ch]">Made on your device. We never see your photos.</p>
           </div>
           <div ref={spot} className="min-h-80">{near && <Suspense><Preview entry={sample} /></Suspense>}</div>

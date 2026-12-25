@@ -9,6 +9,8 @@ type Props = {
   onChange: (n: number) => void
   className?: string
   /** For numbers with their own notation, such as a grinder's dial. */
+  /** Report only once typing is finished, for numbers that move others with them. */
+  late?: boolean
   notation?: { show: (n: number) => string; parse: (s: string) => number }
 }
 
@@ -18,7 +20,7 @@ const decimal = {
 }
 
 /** A number you can tap and type over, without it turning into a different-looking field. */
-export function NumberBox({ label, value, min, max, unit = 'g', onChange, className = '', notation = decimal }: Props) {
+export function NumberBox({ label, value, min, max, unit = 'g', onChange, className = '', notation = decimal, late = false }: Props) {
   const { show, parse } = notation
   const [draft, setDraft] = useState<string | null>(null)
   const [hint, setHint] = useState(false)
@@ -52,13 +54,13 @@ export function NumberBox({ label, value, min, max, unit = 'g', onChange, classN
           const next = e.target.value.replace(/[^\d.,+]/g, '').slice(0, 6)
           setDraft(next)
           const n = parse(next)
-          if (fits(n)) onChange(n)
+          if (fits(n) && !late) onChange(n)
           setHint(n > hi)
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') {
-            onChange(before.current)
+            if (!late) onChange(before.current)
             setDraft(show(before.current))
           }
         }}
@@ -69,7 +71,10 @@ export function NumberBox({ label, value, min, max, unit = 'g', onChange, classN
             onChange(Math.min(hi, Math.max(lo, n)))
             setHint(true)
             setTimeout(() => setHint(false), 3500)
-          } else setHint(false)
+          } else {
+            if (late && Number.isFinite(n) && show(n) !== show(value)) onChange(n)
+            setHint(false)
+          }
           setDraft(null)
         }}
         className={`number-box col-start-1 row-start-1 w-0 min-w-full ${className}`}

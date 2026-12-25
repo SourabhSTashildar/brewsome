@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
-import { Brewer } from '../components/Brewer'
-import { brewAt, recipe } from '../recipes'
+import { Picture } from '../components/Picture'
+import { recipeOf } from '../own'
+import type { Entry } from '../useSetup'
 
 /** The site's own brewer drawing, turned into an image the canvas can stamp. */
-export function useArt(method: string) {
+export function useArt(entry: Entry) {
   const [art, setArt] = useState<HTMLImageElement | null>(null)
-  const r = recipe(method)
+  const r = recipeOf(entry)
   const ref = useCallback((el: HTMLDivElement | null) => {
     const svg = el?.querySelector('svg')?.cloneNode(true) as SVGSVGElement | undefined
     if (!svg) return
@@ -18,8 +19,8 @@ export function useArt(method: string) {
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
   }, [])
   const node = (
-    <div key={r.id} ref={ref} hidden>
-      <Brewer bare milk={r.milk} method={r.method} flipped={r.method === 'aeropress'} state={brewAt(r, r.ratio.start, r.method === 'cold-brew' ? 1 : r.total * (r.method === 'aeropress' ? 0.92 : 0.55))} />
+    <div key={`${r.id} ${r.method} ${r.dripper}`} ref={ref} hidden>
+      <Picture recipe={r} />
     </div>
   )
   return { art, node }

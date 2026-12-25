@@ -52,7 +52,7 @@ export function Hero() {
     >
       <div className="sticky top-0 flex h-svh min-h-[30rem] wide:min-h-0 flex-col overflow-hidden pt-[calc(4.75rem+env(safe-area-inset-top))] pb-(--tabs) sm:pt-24 lg:pt-16 short:!pt-[calc(4rem+env(safe-area-inset-top))]">
         <div className="mx-auto grid w-full max-w-7xl flex-1 grid-rows-[auto_1fr] px-5 sm:px-8 wide:grid-cols-[1.1fr_.9fr] wide:grid-rows-1 wide:items-center">
-          <div style={reduce ? undefined : { transform: 'translate3d(0, calc(var(--p, 0) * -56px), 0)' }} className="relative z-10">
+          <div style={reduce ? undefined : { transform: 'translate3d(0, calc(var(--p, 0) * var(--lift) * -1), 0)' }} className="relative z-10 [--lift:6px] lg:[--lift:14px]">
             <h1 className="text-[clamp(3.6rem,min(11.5vw,18svh),11rem)] short:text-[clamp(3.2rem,min(11.5vw,17svh),6rem)] leading-[.86] tracking-[-.025em]">
               <span className="block max-w-[6.2em]">
                 {['Brew', 'some', 'good.'].map((w, i) => (
@@ -62,12 +62,12 @@ export function Hero() {
                 )).flatMap((el, i) => (i ? [<wbr key={`b${i}`} />, el] : [el]))}
               </span>
             </h1>
-            <p className="mt-6 max-w-[40ch] text-lg leading-snug sm:mt-11 short:!mt-4 short:!text-base short:!leading-snug sm:text-xl sm:leading-relaxed">
-              Pick a brew, say how much you want, and get talked through every pour. Then share it as a postcard, or save it for future reference.
+            <p className="mt-6 max-w-[40ch] [@media(max-height:24rem)]:hidden text-lg leading-snug sm:mt-11 short:!mt-4 short:!text-base short:!leading-snug sm:text-xl sm:leading-relaxed">
+              Follow a recipe or write your own. We talk you through every pour, then you share it as a postcard.
             </p>
             <div className="mt-5 flex flex-wrap gap-3 sm:mt-8 short:!mt-4">
               <a href="#brew" className="btn btn-ink">Start a brew</a>
-              <a href={INSTAGRAM} target="_blank" rel="noopener" className="btn btn-line hidden sm:inline-flex">@brewsome.coffee</a>
+              <a href={INSTAGRAM} target="_blank" rel="noopener" className="btn btn-line hidden sm:inline-flex [@media(max-height:24rem)]:!hidden">@brewsome.coffee</a>
             </div>
           </div>
 
@@ -77,22 +77,24 @@ export function Hero() {
               style={shift(-34, 'calc(12% - var(--p, 0) * 34%)')}
               className="absolute left-1/2 top-1/2 -ml-[min(44vw,19rem)] -mt-[min(44vw,19rem)] size-[min(88vw,38rem)] rounded-full bg-marigold"
             />
-            <div style={shift(26)} className="absolute inset-0 flex items-end justify-center pb-3 pt-2 sm:pb-6 lg:items-center lg:p-0">
+            {/* The kettle reaches past the right of the drawing, so its height is also held to the window's width. */}
+            {/* The caption has its own row, so it can never land on the scale, whatever the window size. */}
+            <div style={shift(26)} className="absolute inset-0 flex flex-col items-center justify-end gap-4 pb-3 pt-2 sm:pb-6 lg:justify-center lg:py-3">
               <Brewer
                 kettle
                 method="pour-over"
                 state={state}
                 time={clock(now)}
                 weight={`${Math.round(state.poured * WATER)} g`}
-                className="h-full max-h-[50svh] w-auto wide:max-h-full lg:h-[min(84svh,64vw,50rem)]"
+                className="h-full max-h-[min(50svh,105vw)] min-h-0 w-auto max-w-full wide:max-h-full lg:h-[min(84svh,50vw,50rem)]"
               />
+              {!reduce && (
+                <p aria-hidden="true" className="hidden shrink-0 items-baseline gap-3 whitespace-nowrap leading-none lg:flex">
+                  <span className="font-display text-2xl leading-none">{done ? 'Sip.' : step.title}</span>
+                  <span className="text-sm font-medium">{now <= OPENING ? 'Scroll to pour' : done ? 'Three minutes, well spent' : 'Keep scrolling'}</span>
+                </p>
+              )}
             </div>
-            {!reduce && (
-              <p aria-hidden="true" className="absolute bottom-8 right-0 hidden text-right lg:block">
-                <span className="block font-display text-3xl">{done ? 'Sip.' : step.title}</span>
-                <span className="text-sm font-medium">{now <= OPENING ? 'Scroll to pour' : done ? 'Three minutes, well spent' : 'Keep scrolling'}</span>
-              </p>
-            )}
           </div>
         </div>
       </div>

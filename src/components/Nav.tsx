@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Coffee, Image, NotebookPen, Settings2 } from 'lucide-react'
+import { Coffee, NotebookPen, Settings2 } from 'lucide-react'
 import { Bean } from './Bean'
 import { AddButton } from './Install'
 import { INSTAGRAM } from '../data'
 
 const LINKS = [
   ['Brew', '#brew', Coffee],
-  ['Recipes', '#recipes', BookOpen],
   ['Log', '#log', NotebookPen],
-  ['Postcard', '#postcard', Image],
   ['Grind', '#grind', Settings2],
 ] as const
 
@@ -45,7 +43,7 @@ export function Nav({ ready }: { ready: boolean }) {
             ))}
           </nav>
           <div className="flex shrink-0 items-center gap-2 max-[22.5rem]:gap-1.5">
-            <AddButton className="btn btn-line !min-h-11 whitespace-nowrap !rounded-xl !px-2.5 text-sm sm:!px-4">Get app</AddButton>
+            <AddButton className="max-[19.5rem]:hidden btn btn-line !min-h-11 whitespace-nowrap !rounded-xl !px-2.5 text-sm sm:!px-4">Get app</AddButton>
             <a href={INSTAGRAM} target="_blank" rel="noopener" aria-label="Follow Brewsome on Instagram" className="btn btn-ink !min-h-11 !rounded-xl !px-2.5 text-sm sm:!px-4">Follow</a>
           </div>
         </div>
@@ -54,7 +52,7 @@ export function Nav({ ready }: { ready: boolean }) {
 
       {/* Phones and tablets: tabs within reach of a thumb, like an app. */}
       <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/15 bg-milk pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <div className="mx-auto grid h-15 max-w-xl grid-cols-5">
+        <div className="mx-auto grid h-15 max-w-xl grid-cols-3">
           {LINKS.map(([label, href, Icon]) => {
             const on = active === href
             return (

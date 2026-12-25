@@ -11,6 +11,18 @@ export const PEOPLE = {
   'Coava Coffee': 'coavacoffee',
   'Vietnam Ca-phe Project': 'vncapheproject',
   'Hungry Huy': 'hungryhuy',
+  'The Coffee Chronicler': 'thecoffeechronicler',
+  'Ozone Coffee': 'ozonecoffeeuk',
+  'Madcap Coffee': 'madcapcoffee',
+  'Klatch Coffee': 'klatchcoffee',
+  Wildkaffee: 'wildkaffee',
+  'Quality Life': 'qualitylife.coffee',
+  'Caffe Luxxe': 'caffeluxxe',
+  'PT’s Coffee': 'pts.coffee',
+  'MUYU Coffee': 'muyucoffeeroasters',
+  'PERC Coffee': 'perccoffeeroasters',
+  'Equator Coffees': 'equatorcoffees',
+  'Alexander Mills': 'alexander.mills',
 } as const
 export type Person = keyof typeof PEOPLE
 

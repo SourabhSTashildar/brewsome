@@ -1,3 +1,4 @@
+import { POUROVERS } from './pourovers'
 import type { Recipe } from './recipes'
 
 // Well-known recipes, with the numbers their sources publish. Steps are in our own words.
@@ -7,7 +8,7 @@ const phin = (start: number) => ({ start, min: start - 3, max: start + 4, step: 
 
 export const CLASSICS: Recipe[] = [
   {
-    id: 'kasuya-46', method: 'pour-over', by: 'Tetsu Kasuya', name: 'The 4:6 method', note: 'Five pours. The first two set sweetness, the last three set strength.', temp: '92°C', time: '3 min 30', grind: 'Coarse', c40: 30,
+    id: 'kasuya-46', method: 'pour-over', dripper: 'v60', by: 'Tetsu Kasuya', name: 'The 4:6 method', note: 'Five pours. The first two set sweetness, the last three set strength.', temp: '92°C', time: '3 min 30', grind: 'Coarse', c40: 30,
     // His own company, Philocoffea, gives 93, 88 and 83 for light, medium and dark. The two between are halfway.
     heats: [93, 90, 88, 85, 83],
     source: { name: 'Hario', url: 'https://hario.co.uk/blogs/hario-ambassadors/hario-v60-recipe-interview-with-hario-ambassador-tetsu-kasuya' },
@@ -24,7 +25,7 @@ export const CLASSICS: Recipe[] = [
     finish: 'Take the dripper off now, even if it is still dripping. The last drops are the harsh ones.',
   },
   {
-    id: 'three-pour', method: 'pour-over', by: 'La Cabra', name: 'The three-pour', note: 'A bloom and two even pours. An easy one to repeat.', temp: '96°C', time: '3 min', grind: 'Medium-fine', c40: 22, estimated: true,
+    id: 'three-pour', method: 'pour-over', dripper: 'v60', by: 'La Cabra', name: 'The three-pour', note: 'A bloom and two even pours. An easy one to repeat.', temp: '96°C', time: '3 min', grind: 'Medium-fine', c40: 22, estimated: true,
     source: { name: 'La Cabra', url: 'https://us.lacabra.com/pages/v60-brew-guide' },
     ratio: pour(250 / 15), amount: { start: 250, min: 150, max: 500, step: 10, label: 'Water' },
     prep: 'Rinse the paper filter, tip that water out, add the coffee and zero the scale.',
@@ -37,7 +38,7 @@ export const CLASSICS: Recipe[] = [
     finish: 'Swirl the server and pour.',
   },
   {
-    id: 'hoffmann-v60', method: 'pour-over', by: 'James Hoffmann', name: 'The Ultimate V60', note: 'Two cups, two big pours, very hot water.', temp: '100°C', time: '3 min 30', grind: 'Medium-fine', c40: 22, estimated: true,
+    id: 'hoffmann-v60', method: 'pour-over', dripper: 'v60', by: 'James Hoffmann', name: 'The Ultimate V60', note: 'Two cups, two big pours, very hot water.', temp: '100°C', time: '3 min 30', grind: 'Medium-fine', c40: 22, estimated: true,
     source: { name: 'Hario USA', url: 'https://www.hario-usa.com/blogs/recipes-and-more-from-friends/james-hoffmann-uitimate-v60-technique' },
     ratio: pour(500 / 30), amount: { start: 500, min: 250, max: 700, step: 10, label: 'Water' },
     prep: 'Rinse the paper with water just off the boil. Add the coffee, make a small well in the middle and zero the scale.',
@@ -51,7 +52,7 @@ export const CLASSICS: Recipe[] = [
     finish: 'Look at the bed. Flat means it brewed evenly.',
   },
   {
-    id: 'hoffmann-one-cup', method: 'pour-over', by: 'James Hoffmann', name: 'The one-cup V60', note: 'Five small pours, made for a single mug.', temp: 'Freshly boiled', time: '3 min', grind: 'Medium-fine', c40: 21, estimated: true,
+    id: 'hoffmann-one-cup', method: 'pour-over', dripper: 'v60', by: 'James Hoffmann', name: 'The one-cup V60', note: 'Five small pours, made for a single mug.', temp: 'Freshly boiled', time: '3 min', grind: 'Medium-fine', c40: 21, estimated: true,
     source: { name: 'Hario USA', url: 'https://www.hario-usa.com/blogs/recipes-and-more-from-friends/james-hoffmann-1-cup-v60-technique' },
     ratio: pour(250 / 15), amount: { start: 250, min: 180, max: 350, step: 10, label: 'Water' },
     prep: 'Rinse the paper filter, tip that water out, add the coffee and zero the scale.',
@@ -65,6 +66,7 @@ export const CLASSICS: Recipe[] = [
     ],
     finish: 'It should finish around three minutes, but a little either way is normal.',
   },
+  ...POUROVERS,
   {
     id: 'hoffmann-aeropress', method: 'aeropress', by: 'James Hoffmann', name: 'The Ultimate AeroPress', note: 'Little coffee, no stirring, no fuss.', temp: '99°C', time: '3 min', grind: 'Fine side of medium', c40: 16, estimated: true, flipAt: 0,
     source: { name: 'AeroPrecipe', url: 'https://aeroprecipe.com/recipes/james-hoffmann-aeropress-recipe' },

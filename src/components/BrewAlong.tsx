@@ -9,7 +9,7 @@ import type { Bench, Entry } from '../useSetup'
 const LEAD_IN = 3 // seconds to pick up the kettle
 
 /** Full-screen guided brew. The clock is wall time, so a locked phone cannot slow it. */
-export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench; /** Skip the timer and go straight to how it tasted. */ record: boolean; onClose: () => void; onPostcard: (e?: Entry) => void }) {
+export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench; /** Skip the timer and go straight to how it tasted. */ record: boolean; onClose: () => void; onPostcard: (e: Entry) => void }) {
   const { recipe: r, tweak, coffee, clicks, grinder } = bench
   const dialog = useRef<HTMLDialogElement>(null)
   const [t, setT] = useState(record ? r.total : -LEAD_IN)
@@ -25,8 +25,7 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
   const step = r.steps[index]
   const nextAt = r.steps[index + 1]?.at ?? r.total
   const state = brewAt(r, tweak.ratio, shown)
-  const espresso = r.method === 'espresso'
-  const reading = Math.round((espresso ? state.out : state.poured) * tweak.amount)
+  const reading = Math.round(state.poured * tweak.amount)
   const target = pourTarget(step, tweak.ratio)
   const left = Math.max(0, Math.ceil(nextAt - shown))
   const pourEnds = step.pour ? step.at + step.pour.over : null
@@ -150,7 +149,7 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
     >
       <div className="mx-auto flex min-h-full max-w-7xl flex-col px-5 py-4 sm:px-8 sm:py-6">
         <div className="relative z-10 flex items-center justify-between gap-4">
-          <p className="font-semibold">{r.name} <span className="font-normal">{grams(coffee)} g coffee, {Math.round(tweak.amount)} g {espresso ? 'in the cup' : 'water'}</span></p>
+          <p className="font-semibold">{r.name} <span className="font-normal">{grams(coffee)} g coffee, {Math.round(tweak.amount)} g {r.drink ? 'espresso' : 'water'}</span></p>
           <div className="flex gap-2">
             {!done && <button type="button" className="round" aria-pressed={sound} aria-label="Sound" onClick={() => setSound(!sound)}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>}
             <button type="button" className="round" aria-label={record ? 'Close' : 'Close guided brew'} onClick={onClose}><X size={20} /></button>
@@ -161,7 +160,7 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
           {r.steps.map((s, i) => {
             const end = r.steps[i + 1]?.at ?? r.total
             return (
-              <span key={s.title} className="h-2 overflow-hidden rounded-full bg-ink/15" style={{ flexGrow: Math.max(end - s.at, r.total * 0.05), flexBasis: 0 }}>
+              <span key={i} className="h-2 overflow-hidden rounded-full bg-ink/15" style={{ flexGrow: Math.max(end - s.at, r.total * 0.05), flexBasis: 0 }}>
                 <span className="block h-full origin-left rounded-full bg-ink" style={{ transform: `scaleX(${Math.min(1, Math.max(0, (shown - s.at) / (end - s.at)))})` }} />
               </span>
             )
@@ -172,7 +171,7 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
         <div className="grid flex-1 grid-rows-[minmax(0,1fr)_auto] items-center gap-4 py-4 wide:grid-cols-2 wide:grid-rows-1 lg:gap-16">
           <div className="relative grid h-full min-h-56 place-items-center wide:min-h-0">
             <div aria-hidden="true" className="absolute left-1/2 top-1/2 size-[min(80vw,44svh,36rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-marigold lg:size-[min(40vw,36rem)]" />
-            <Brewer kettle={!espresso} milk={r.milk} method={r.method} state={state} flipped={shown >= (r.flipAt ?? 0)} time={clock(shown)} weight={`${reading} g`} className="relative h-[38svh] w-auto wide:h-[min(78svh,62vw)]" />
+            <Brewer kettle milk={r.milk} method={r.method} dripper={r.dripper} state={state} flipped={shown >= (r.flipAt ?? 0)} time={clock(shown)} weight={`${reading} g`} className="relative h-[38svh] w-auto wide:h-[min(78svh,56vw)]" />
           </div>
 
           <div className="pb-2">
@@ -195,11 +194,6 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
                     </>
                   ) : target !== null ? (
                     <p className="font-display text-3xl sm:text-4xl">Your scale should say {Math.round(target * tweak.amount)} g</p>
-                  ) : espresso ? (
-                    <>
-                      <p className="font-display text-3xl sm:text-4xl">Stop when your scale says {Math.round(tweak.amount)} g</p>
-                      <p className="mt-2">The drawing shows a textbook shot. Trust your own scale.</p>
-                    </>
                   ) : null}
                 </div>
                 <p className="text-lg font-semibold tabular-nums">{r.steps[index + 1]?.title ?? 'Done'} in {left < 60 ? `${left} s` : clock(left)}</p>

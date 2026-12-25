@@ -41,7 +41,7 @@ export function TastePad({ point, onChange }: { point: Point | null; onChange: (
     >
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden="true">
         <circle cx="50" cy="50" r="14" fill="#ffe19a" />
-        <path d="M50 17v19M50 64v19M21 50h15M64 50h14" stroke="#35211a" strokeOpacity=".22" strokeWidth=".5" strokeDasharray="1.5 1.5" />
+        <path d="M50 17v19M50 64v19M27 50h9M64 50h8" stroke="#35211a" strokeOpacity=".22" strokeWidth=".5" strokeDasharray="1.5 1.5" />
       </svg>
       {QUICK.map(([label, at, place]) => (
         <button

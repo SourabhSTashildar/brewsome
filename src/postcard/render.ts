@@ -1,15 +1,19 @@
+import { gridOf, SCATTER } from './collage'
+import { dripper } from '../drippers'
 import { handleOf } from '../people'
 import { body, compose, display, fit, type Words } from './words'
 import { roastName } from '../roast'
 import { shortName } from '../grinders'
-import { clock, grams, one, profile, recipe } from '../recipes'
+import { clock, grams, profile, recipe, type Recipe } from '../recipes'
+import { layers, type Layer } from '../drinks'
+import { linkToEntry, recipeOf } from '../own'
 import type { Entry } from '../useSetup'
 
 // Draws the postcard on a canvas, entirely on the visitor's device.
 export type Format = 'story' | 'post'
-export type Layout = 'postcard' | 'photo' | 'print'
+export type Layout = 'postcard' | 'photo' | 'album' | 'print'
 export type Color = keyof typeof COLORS
-export type Design = { format: Format; layout: Layout; color: Color; title: string; message: string; beans: string; from: string }
+export type Design = { format: Format; layout: Layout; color: Color; title: string; message: string; beans: string; from: string; /** Which collage, when there are several photos. */ grid: number }
 export type Photo = { image: CanvasImageSource; w: number; h: number; /** -1 to 1: which edge shows. */ x: number; y: number; zoom: number }
 
 export const SIZE: Record<Format, [number, number]> = { story: [1080, 1920], post: [1080, 1350] }
@@ -24,6 +28,9 @@ const INK = '#35211a'
 const MILK = '#fffdf8'
 const BUTTER = '#ffe19a'
 export const HANDLE = '@brewsome.coffee'
+export const SITE = 'brewsome.web.app'
+/** Where a photo landed on the card, so it can be tapped and dragged. */
+export type Spot = { i: number; x: number; y: number; w: number; h: number }
 
 type C = CanvasRenderingContext2D
 
@@ -76,6 +83,26 @@ function picture(c: C, x: number, y: number, w: number, h: number, photo: Photo 
     }
   }
   c.restore()
+}
+
+/** One photo, or several with a gap between them. */
+function collage(c: C, x: number, y: number, w: number, h: number, photos: Photo[], grid: number, art: CanvasImageSource | null, fill: string, gap: string): Spot[] {
+  if (photos.length < 2) {
+    picture(c, x, y, w, h, photos[0] ?? null, art, fill)
+    return photos.length ? [{ i: 0, x, y, w, h }] : []
+  }
+  c.fillStyle = gap
+  c.fillRect(x, y, w, h)
+  const g = 7
+  return gridOf(photos.length, grid).map(([cx, cy, cw, ch], i) => {
+    // The gap runs between photos, never around the outside.
+    const l = x + cx * w + (cx > 0.001 ? g : 0)
+    const t = y + cy * h + (cy > 0.001 ? g : 0)
+    const r = x + (cx + cw) * w - (cx + cw < 0.999 ? g : 0)
+    const b = y + (cy + ch) * h - (cy + ch < 0.999 ? g : 0)
+    picture(c, l, t, r - l, b - t, photos[i], art, fill)
+    return { i, x: l, y: t, w: r - l, h: b - t }
+  })
 }
 
 function stamp(c: C, x: number, y: number, w: number, deg: number, fill: string, art: CanvasImageSource | null) {
@@ -153,11 +180,68 @@ function postmark(c: C, x: number, y: number, r: number, date: Date) {
 }
 
 /** The brew drawn as the scale saw it, with each pour's weight and time. */
-function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill: string, ink: string, px: number) {
-  const r = recipe(e.method)
+function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill: string, ink: string, px: number, art: CanvasImageSource | null = null) {
+  const r = recipeOf(e)
   const line = profile(r, e.ratio)
   c.save()
   c.textAlign = 'left'
+  if (r.drink) {
+    // An espresso drink has no pours to plot, so show what is in the cup, to scale.
+    const all = parts(r, e)
+    const sum = all.reduce((n, l) => n + l.grams, 0)
+    const top = y + Math.min(h * 0.2, px)
+    const tall = y + h + px * 1.25 - top
+    if (art && tall > px * 6) {
+      // Room for the drink itself, with what is in it alongside.
+      c.fillStyle = fill
+      c.fillRect(x, top, w, tall)
+      const ah = Math.min(tall * 1.02, w * 0.56)
+      c.drawImage(art, x + w * 0.04, top + tall * 0.5 - ah * 0.56, ah * (380 / 446), ah)
+      const lines = [...all].reverse().map((l) => `${Math.round(l.grams)} g ${l.name.toLowerCase()}`)
+      if (r.drink.foam) lines.unshift(`${r.drink.foam} cm foam`)
+      const left = x + w * 0.56
+      const gap = Math.min(px * 1.9, (tall - px) / lines.length)
+      c.fillStyle = ink === COLORS.coffee.ink ? INK : ink
+      lines.forEach((l, i) => {
+        fit(c, l, (p) => body(p, 700), Math.min(px * 1.25, gap * 0.8), w * 0.4)
+        c.fillText(l, left, top + tall / 2 + (i - (lines.length - 1) / 2) * gap + px * 0.4)
+      })
+      c.restore()
+      return
+    }
+    if (all.length === 1) {
+      const text = `${grams(e.coffee)} g in, ${Math.round(e.amount)} g out`
+      c.fillStyle = fill
+      c.fillRect(x, top, w, tall)
+      c.fillStyle = ink === COLORS.coffee.ink ? INK : ink
+      c.textAlign = 'center'
+      fit(c, text, display, px * 1.9, w - 40)
+      c.fillText(text, x + w / 2, top + tall / 2 + px * 0.6)
+      c.restore()
+      return
+    }
+    let at = x
+    for (const l of all) {
+      const lw = (l.grams / sum) * w
+      const lh = y + h + px * 1.25 - top
+      c.fillStyle = l.color
+      c.fillRect(at, top, lw, lh)
+      c.strokeStyle = ink
+      c.lineWidth = Math.max(3, px / 10)
+      c.strokeRect(at, top, lw, lh)
+      // A sliver is too thin for words; its row on the card still names it.
+      if (lw > px * 4) {
+        c.fillStyle = l.ink
+        const size = fit(c, l.name, (p) => body(p, 700), px * 1.15, lw - px)
+        c.fillText(l.name, at + px * 0.5, top + lh / 2 - px * 0.15)
+        c.font = body(Math.min(size, px), 500)
+        c.fillText(`${Math.round(l.grams)} g`, at + px * 0.5, top + lh / 2 + px * 1.05)
+      }
+      at += lw
+    }
+    c.restore()
+    return
+  }
   if (!line.length) {
     c.fillStyle = fill
     c.fillRect(x, y + h * 0.35, w, h * 0.65)
@@ -191,7 +275,7 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
   // Label each plateau where it starts; skip one that would run into its neighbour.
   let edge = -Infinity
   let floor = -Infinity
-  for (let i = 1; i < line.length - (r.method === 'espresso' ? 0 : 1); i++) {
+  for (let i = 1; i < line.length - 1; i++) {
     if (line[i][1] <= line[i - 1][1]) continue
     const [px0, py] = at(line[i])
     const text = `${Math.round(line[i][1] * e.amount)} g`
@@ -222,40 +306,62 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
   c.restore()
 }
 
+/** Whose recipe it is. Your own may have started from someone else's. */
+function credit(r: Recipe) {
+  const from = r.own?.from ? recipe(r.own.from).by : undefined
+  return r.by ? `Recipe by ${handleOf(r.by)}` : from ? `After a recipe by ${handleOf(from)}` : ''
+}
+
 const beansOf = (d: Design, e: Entry) => {
   const beans = d.beans.trim().replace(/\s+/g, ' ')
   if (!e.roast) return beans
   return beans ? `${beans}, ${roastName(e.roast).toLowerCase()}` : roastName(e.roast)
 }
 
+/** What went in the cup, scaled to the coffee used. */
+const parts = (r: Recipe, e: Entry): Layer[] => layers(r.drink!, e.amount, e.coffee / (r.amount.start / r.ratio.start))
+
 export function rows(e: Entry): [string, string][] {
-  const r = recipe(e.method)
-  const espresso = r.method === 'espresso'
+  const r = recipeOf(e)
+  const grind: [string, string] = ['Grind', e.clicks === null ? r.grind : e.setting ?? `${e.clicks} click${e.clicks === 1 ? '' : 's'}`]
+  if (r.drink) {
+    const all: [string, string][] = [['Coffee', `${grams(e.coffee)} g`], ...parts(r, e).map((l): [string, string] => [l.name, `${Math.round(l.grams)} g`]), grind]
+    // The card has five lines.
+    return all.length < 5 ? [...all, ['Shot', r.time]] : all
+  }
   return [
+    ...(r.dripper && r.dripper !== 'other' && (e.dripper || e.own) ? [['Brewer', dripper(r.dripper).name] as [string, string]] : []),
     ['Coffee', `${grams(e.coffee)} g`],
-    [espresso ? 'In the cup' : 'Water', `${Math.round(e.amount)} g${r.topUp ? ` + ${Math.round(e.amount)}` : ''}`],
-    ['Grind', e.clicks === null ? r.grind : e.setting ?? `${e.clicks} click${e.clicks === 1 ? '' : 's'}`],
+    ['Water', `${Math.round(e.amount)} g${r.topUp ? ` + ${Math.round(e.amount)}` : ''}`],
+    grind,
     ['Heat', (e.heat ?? r.temp).replace('°', '\u200a°')],
     ['Time', r.time],
   ]
 }
 
-function sign(c: C, w: number, y: number, ink: string) {
+function sign(c: C, w: number, y: number, ink: string, plate?: string) {
+  if (plate) {
+    // Over a photo the line needs a plain ground to be read.
+    c.fillStyle = plate
+    c.beginPath()
+    c.roundRect(w / 2 - 330, y - 54, 660, 80, 40)
+    c.fill()
+  }
   c.fillStyle = ink
   c.textAlign = 'center'
   c.font = body(36, 500)
   const lead = 'Brewed with '
   const a = c.measureText(lead).width
   c.font = body(40, 700)
-  const b = c.measureText(HANDLE).width
+  const b = c.measureText(SITE).width
   c.textAlign = 'left'
-  c.fillText(HANDLE, (w - a - b) / 2 + a, y)
+  c.fillText(SITE, (w - a - b) / 2 + a, y)
   c.font = body(36, 500)
   c.fillText(lead, (w - a - b) / 2, y)
 }
 
 /** Draws the card. Says so if part of the message had to be left off. */
-export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Photo | null, art: CanvasImageSource | null): { cut: boolean } {
+export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Photo[], art: CanvasImageSource | null, back: Photo | null = null): { cut: boolean; spots: Spot[] } {
   const [W, H] = SIZE[d.format]
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W
@@ -263,24 +369,39 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Phot
   }
   const c = canvas.getContext('2d')!
   const tone = COLORS[d.color]
-  const r = recipe(e.method)
+  const r = recipeOf(e)
   const story = d.format === 'story'
   const date = new Date(e.date)
   const name = d.title.trim().replace(/\s+/g, ' ') || r.name
   let cut = false
-  const words: Words = { title: name, facts: [beansOf(d, e), r.by ? `Recipe by ${handleOf(r.by)}` : ''].filter(Boolean), message: d.message, from: d.from.trim() }
+  const words: Words = { title: name, facts: [beansOf(d, e), d.layout !== 'postcard' && rows(e)[0][0] === 'Brewer' ? `Made in the ${rows(e)[0][1]}` : '', credit(r)].filter(Boolean), message: d.message, from: d.from.trim() }
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.textBaseline = 'alphabetic'
   c.textAlign = 'left'
   c.fillStyle = tone.bg
   c.fillRect(0, 0, W, H)
+  if (back) picture(c, 0, 0, W, H, back, null, tone.bg)
+  const plate = back ? tone.bg : undefined
+  /** Words that sit straight on the card get a sheet of its colour behind them. */
+  const sheet = (y: number, h: number) => {
+    if (!back) return
+    c.globalAlpha = 0.93
+    c.fillStyle = tone.bg
+    c.beginPath()
+    c.roundRect(34, y, W - 68, h, 28)
+    c.fill()
+    c.globalAlpha = 1
+  }
+  let spots: Spot[] = []
 
   if (d.layout === 'postcard') {
     const ph = story ? 780 : 590
     const py = story ? 215 : 38
     tilted(c, 78, py, 924, ph, -2.2, () => {
       paper(c, 924, ph)
-      picture(c, 26, 26, 924 - 52, ph - 52, photo, art, d.color === 'marigold' ? BUTTER : '#fff3d6')
+      // The note covers the bottom of the print, so several photos share the part that shows.
+      const seen = photos.length > 1 ? (story ? 935 : 560) - py - 26 - 12 : ph - 52
+      spots = collage(c, 26, 26, 924 - 52, seen, photos, d.grid, art, d.color === 'marigold' ? BUTTER : '#fff3d6', MILK).map((s) => ({ ...s, x: s.x + 78, y: s.y + py }))
     })
     const h = 690
     const y = story ? 935 : 560
@@ -307,27 +428,29 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Phot
 
       stamp(c, 768, 36, 152, 2, tone.bg === '#5a3020' ? '#f6b92f' : tone.bg, art)
       postmark(c, 640, 118, 72, date)
-      rows(e).forEach(([k, v], i) => {
-        const ly = 278 + i * 49
+      const list = rows(e)
+      const [first, gap, small] = list.length > 5 ? [264, 42, 34] : [278, 49, 38]
+      list.forEach(([k, v], i) => {
+        const ly = first + i * gap
         c.strokeStyle = 'rgba(53,33,26,.35)'
         c.lineWidth = 2
         c.beginPath()
-        c.moveTo(mid + 36, ly + 12)
-        c.lineTo(918, ly + 12)
+        c.moveTo(mid + 36, ly + (gap > 45 ? 12 : 9))
+        c.lineTo(918, ly + (gap > 45 ? 12 : 9))
         c.stroke()
         c.fillStyle = INK
-        c.font = body(30, 500)
+        c.font = body(gap > 45 ? 30 : 28, 500)
         c.fillText(k, mid + 36, ly)
         const value = k === 'Grind' && e.clicks !== null && e.grinder ? `${v}, ${shortName(e.grinder)}` : v
         c.textAlign = 'right'
-        fit(c, value, figures(value), 38, 280)
+        fit(c, value, figures(value), small, 280)
         c.fillText(value, 918, ly)
         c.textAlign = 'left'
       })
       chart(c, e, 46, 496, 868, 124, '#f6b92f', INK, 28)
     })
-    sign(c, W, story ? 1706 : 1316, tone.ink)
-    return { cut }
+    sign(c, W, story ? 1706 : 1316, tone.ink, plate)
+    return { cut, spots }
   }
 
   if (d.layout === 'photo') {
@@ -336,63 +459,105 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photo: Phot
     const note = compose(c, words, { width: 940, beside: { width: 700, depth: 96 }, height: foot - 44 - (story ? 690 : 460), title: [48, story ? 112 : 96], text: [27, 36] })
     const y = Math.round(Math.min(story ? 1060 : 690, foot - 44 - note.height))
     cut = note.cut
-    picture(c, 0, 0, W, y + 4, photo, art, d.color === 'marigold' ? BUTTER : '#fff3d6')
-    c.fillStyle = tone.bg
-    c.fillRect(0, y, W, H - y)
+    spots = collage(c, 0, 0, W, y + (back ? 0 : 4), photos, d.grid, art, d.color === 'marigold' ? BUTTER : '#fff3d6', tone.bg)
+    if (!back) {
+      c.fillStyle = tone.bg
+      c.fillRect(0, y, W, H - y)
+    }
+    sheet(y + 14, (story ? 1764 : 1336) - y - 14)
     stamp(c, 806, y - 150, 200, 5, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
     c.fillStyle = tone.ink
     note.paint(70, y + 44)
     big(c, e, 70, story ? 1455 : 1000, 940, tone.ink)
     chart(c, e, 70, story ? 1490 : 1036, 940, story ? 130 : 150, tone.pop, tone.ink, 30)
     sign(c, W, story ? 1722 : 1306, tone.ink)
-    return { cut }
+    return { cut, spots }
+  }
+
+  if (d.layout === 'album') {
+    // Prints scattered on a table, with the recipe on a note below.
+    const card = story ? 580 : 500
+    const foot = story ? 1640 : 1262
+    const note = foot - card
+    const [ax, ay, aw, ah] = story ? [50, 215, 980, note - 215 + 20] : [90, 26, 900, note - 26 + 16]
+    const prints = SCATTER[Math.max(1, photos.length)]
+    prints.forEach(([px, py, pw, ph, deg], i) => {
+      const [w, h] = [pw * aw, ph * ah]
+      const [x, y] = [ax + px * aw - w / 2, ay + py * ah - h / 2]
+      tilted(c, x, y, w, h, deg, () => {
+        paper(c, w, h)
+        const m = 20
+        picture(c, m, m, w - m * 2, h - m * 2 - 22, photos[i] ?? null, art, d.color === 'marigold' ? BUTTER : '#fff3d6')
+        if (photos[i]) spots.push({ i, x: x + m, y: y + m, w: w - m * 2, h: h - m * 2 - 22 })
+      })
+    })
+    tilted(c, 60, note, 960, card, 0.8, () => {
+      paper(c, 960, card)
+      stamp(c, 790, -46, 140, 6, tone.bg === '#5a3020' ? '#f6b92f' : tone.bg, art)
+      c.fillStyle = INK
+      const text = compose(c, words, { width: 868, beside: { width: 710, depth: 130 }, height: card - (story ? 320 : 284), title: [40, story ? 84 : 62], text: [25, 32] })
+      text.paint(46, 34)
+      cut = text.cut
+      big(c, e, 46, card - (story ? 196 : 158), 868, INK, story ? 70 : 58)
+      chart(c, e, 46, card - (story ? 178 : 146), 868, story ? 124 : 100, '#f6b92f', INK, story ? 27 : 24)
+    })
+    sign(c, W, story ? 1722 : 1318, tone.ink, plate)
+    return { cut, spots }
   }
 
   // Print: no photo, the brew itself is the picture.
-  c.fillStyle = tone.ink
   const top = story ? 235 : 56
+  sheet(top - 28, (story ? 1744 : 1330) - top + 28)
+  c.fillStyle = tone.ink
   stamp(c, 838, top, 172, 4, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
   const base = story ? 1370 : 960
   const note = compose(c, words, { width: 940, beside: { width: 730, depth: 226 }, height: base - top - (story ? 440 : 370), title: [56, story ? 168 : 138], text: [29, 38] })
   note.paint(70, top - 8)
   const ty = top - 8 + note.height
-  chart(c, e, 70, ty + 40, 940, base - ty - 40, tone.pop, tone.ink, 40)
+  chart(c, e, 70, ty + 40, 940, base - ty - 40, tone.pop, tone.ink, 40, art)
   big(c, e, 70, story ? 1590 : 1190, 940, tone.ink)
   sign(c, W, story ? 1706 : 1296, tone.ink)
-  return { cut: note.cut }
+  return { cut: note.cut, spots }
 }
 
 /** Three figures across: coffee, water, grind. */
-function big(c: C, e: Entry, x: number, y: number, w: number, ink: string) {
-  const r = recipe(e.method)
-  const [coffee, water, grind] = rows(e)
+function big(c: C, e: Entry, x: number, y: number, w: number, ink: string, size = 84) {
+  const r = recipeOf(e)
+  const all = rows(e)
+  const row = (name: string) => all.find(([k]) => k === name)!
+  const coffee = row('Coffee')
+  const water = row(r.drink ? 'Espresso' : 'Water')
+  const grind = row('Grind')
   const set: [string, string][] = [
     [coffee[1], 'coffee'],
-    [water[1], r.method === 'espresso' ? 'in the cup' : r.temp === 'Cold' ? 'cold water' : `water, ${(e.heat ?? r.temp).toLowerCase().replace('°c', '°C')}`],
+    [water[1], r.drink ? 'espresso' : r.temp === 'Cold' ? 'cold water' : `water, ${(e.heat ?? r.temp).toLowerCase().replace('°c', '°C')}`],
     [grind[1], e.clicks !== null && e.grinder ? shortName(e.grinder) : 'grind'],
   ]
   c.fillStyle = ink
   const col = w / 3
-  let px = 84
-  for (const [v] of set) px = Math.min(px, fit(c, v, figures(v), 84, col - 28))
+  let px = size
+  for (const [v] of set) px = Math.min(px, fit(c, v, figures(v), size, col - 28))
   set.forEach(([v, k], i) => {
     c.font = figures(v)(px)
-    c.fillText(v, x + i * col, y - 46)
-    fit(c, k, (p) => body(p, 700), 32, col - 24)
+    c.fillText(v, x + i * col, y - size * 0.55)
+    fit(c, k, (p) => body(p, 700), Math.min(32, size * 0.42), col - 24)
     c.fillText(k, x + i * col, y)
   })
 }
 
 export function caption(d: Design, e: Entry) {
-  const r = recipe(e.method)
-  const link = `https://brewsome.web.app/?${new URLSearchParams({ brew: r.id, amount: String(one(e.amount)), ratio: String(Math.round(e.ratio * 100) / 100), ...(e.roast && { roast: e.roast }) })}`
+  const r = recipeOf(e)
+  const link = `https://${SITE}/?${linkToEntry(e)}`
   const list = rows(e).map(([k, v]) => `${k}: ${v}${k === 'Grind' && e.clicks !== null && e.grinder ? ` (${e.grinder})` : ''}`)
   return [
     [d.title.trim() || r.name, beansOf(d, e)].filter(Boolean).join(', '),
     d.message.trim(),
     list.join('\n'),
-    r.by ? `Recipe by ${r.by} (${handleOf(r.by)})` : '',
-    `Brewed with ${HANDLE}\nBrew the same cup: ${link}`,
+    // Nobody can look your own recipe up, so the caption carries it.
+    r.own ? r.steps.map((s) => `${clock(s.at)} ${s.title}${s.pour ? `, to ${Math.round(Number(s.pour.to) * e.amount)} g` : ''}`).join('\n') : '',
+    r.by ? `Recipe by ${r.by} (${handleOf(r.by)})` : credit(r),
+    `Brewed with https://${SITE}\nMake the same cup: ${link}`,
+    `Shared with ${HANDLE}`,
     `#brewsome #${r.method.replace(/-/g, '')} #homebrew`,
   ].filter(Boolean).join('\n\n')
 }

@@ -1,9 +1,22 @@
 import { CLASSICS } from './classics'
+import { DRINKS, type Drink } from './drinks'
+import { dripper, DRIPPERS, type DripperId } from './drippers'
+import type { Own } from './own'
 import type { Person } from './people'
 import type { Roast } from './roast'
 
-// Our own recipes; the well-known ones are in classics.ts. Every recipe on the site. Times are in seconds. Edit freely: the page, the timer and the drawing all read from here.
+// Our own recipes; the well-known ones are in classics.ts and espresso drinks in drinks.ts. Every recipe on the site. Times are in seconds. Edit freely: the page, the timer and the drawing all read from here.
 export type MethodId = 'pour-over' | 'aeropress' | 'french-press' | 'filter' | 'phin' | 'espresso' | 'cold-brew'
+/** The brewer itself, as a title and mid-sentence. */
+export const METHOD: Record<MethodId, { name: string; said: string }> = {
+  'pour-over': { name: 'Pour over', said: 'pour over' },
+  aeropress: { name: 'AeroPress', said: 'AeroPress' },
+  'french-press': { name: 'French press', said: 'French press' },
+  filter: { name: 'South Indian filter', said: 'South Indian filter' },
+  phin: { name: 'Vietnamese phin', said: 'Vietnamese phin' },
+  espresso: { name: 'Espresso machine', said: 'espresso' },
+  'cold-brew': { name: 'Cold brew', said: 'cold brew' },
+}
 type Keyframes = [at: number, value: number][]
 
 export type Step = {
@@ -13,19 +26,31 @@ export type Step = {
   why?: string
   /** Share of the total water in the brewer once this pour ends, and how many seconds the pour takes. */
   pour?: { to: number | 'bloom'; over: number }
+  /** Espresso drinks: which of the drink's extras goes in now. */
+  adds?: number
 }
 
 export type Recipe = {
   id: string
   /** Which brewer it uses, and so which drawing. */
   method: MethodId
+  /** Pour over only: what it is poured into. */
+  dripper?: DripperId
+  /** Set when that is not the dripper it was written for. */
+  writtenFor?: DripperId
   /** Whose recipe it is, when it is not ours. */
   by?: Person
   source?: { name: string; url: string }
   /** The source gives no click count, so ours is an estimate. 'grind' means it does not name a grind at all. */
   estimated?: boolean | 'grind'
+  /** The source names no water temperature, so ours is a suggestion. */
+  suggested?: 'heat'
   /** What it is called where it comes from. */
   aka?: string
+  /** Written by the visitor. */
+  own?: Own
+  /** Made with an espresso machine: what else goes in the cup. */
+  drink?: Drink
   /** Condensed milk waits in the glass. */
   milk?: boolean
   /** The roast it was written for, when the water temperature does not already say so. */
@@ -48,7 +73,7 @@ export type Recipe = {
   amount: { start: number; min: number; max: number; step: number; label: string }
   prep: string
   steps: Step[]
-  /** Seconds of guided brewing. 0 means the wait is hours, not minutes. */
+  /** Seconds of guided brewing. 0 means there is nothing to time: read it, make it, log it. */
   total: number
   /** How much has reached the cup, and how far the plunger is down. */
   out: Keyframes
@@ -58,7 +83,7 @@ export type Recipe = {
 
 export const RECIPES: Recipe[] = [
   {
-    id: 'pour-over', method: 'pour-over', name: 'Pour over', note: 'Clean, bright and layered.', temp: '94°C', time: '3 min', grind: 'Medium-fine', c40: 22,
+    id: 'pour-over', method: 'pour-over', dripper: 'v60', name: 'Everyday pour over', note: 'Clean, bright and layered.', temp: '94°C', time: '3 min', grind: 'Medium-fine', c40: 22,
     ratio: { start: 16, min: 13, max: 18, step: 1 }, amount: { start: 300, min: 150, max: 600, step: 10, label: 'Water' },
     prep: 'Rinse the paper filter with hot water, tip that water out, then add the coffee and zero the scale.',
     total: 180, out: [[8, 0], [30, 0.06], [60, 0.27], [75, 0.42], [105, 0.68], [170, 1]],
@@ -121,18 +146,7 @@ export const RECIPES: Recipe[] = [
     ],
     finish: 'Lift the phin off onto its lid and stir from the bottom. For iced, pour it over a full glass of ice.',
   },
-  {
-    id: 'espresso', method: 'espresso', name: 'Espresso', note: 'Dense and syrupy.', temp: '93°C', time: '28 sec', grind: 'Fine', c40: 10,
-    ratio: { start: 2, min: 1.5, max: 3, step: 0.25 }, amount: { start: 36, min: 21, max: 66, step: 1, label: 'Espresso in the cup' },
-    prep: 'Grind into the basket, level it, tamp flat, and zero the scale with your cup on it.',
-    total: 28, out: [[6, 0], [28, 1]],
-    steps: [
-      { at: 0, title: 'Pump on', text: 'Nothing for a few seconds is normal.' },
-      { at: 6, title: 'First drips', text: 'It should fall like warm honey.', why: 'Gushing means too coarse. Barely dripping means too fine.' },
-      { at: 22, title: 'Get ready', text: 'Hand on the switch, eyes on the scale.', why: 'Stop by weight, not by the clock.' },
-    ],
-    finish: 'Stir it before you sip. The layers taste very different.',
-  },
+  DRINKS.find((d) => d.id === 'espresso')!,
   {
     id: 'cold-brew', method: 'cold-brew', name: 'Cold brew', note: 'Slow, sweet and concentrated.', temp: 'Cold', time: '14 hours', grind: 'Coarse', c40: 32,
     ratio: { start: 8, min: 5, max: 12, step: 1 }, amount: { start: 500, min: 200, max: 1000, step: 50, label: 'Water' },
@@ -148,9 +162,26 @@ export const RECIPES: Recipe[] = [
   },
 ]
 
-export { CLASSICS }
-export const ALL = [...RECIPES, ...CLASSICS]
+export { CLASSICS, DRINKS }
+export const ALL = [...RECIPES, ...DRINKS.filter((d) => d.id !== 'espresso'), ...CLASSICS]
 export const recipe = (id: string) => ALL.find((r) => r.id === id) ?? RECIPES[0]
+
+/** Whether a recipe works in this dripper: written for it, or for one that brews alike. */
+export const fits = (r: Recipe, d: DripperId) => !!r.dripper && !r.own && (r.dripper === d || dripper(d).like.includes(r.dripper))
+const POUR_OVERS = ALL.filter((r) => r.dripper)
+/** Everything you can brew in it: its own recipes first, then those it borrows. */
+export const recipesFor = (d: DripperId) => [d, ...dripper(d).like].flatMap((x) => POUR_OVERS.filter((r) => r.dripper === x))
+const moved = new Map<string, Recipe>()
+/** The same recipe in the visitor's own dripper, when it works there. */
+export function inDripper(r: Recipe, d?: DripperId): Recipe {
+  if (!d || r.dripper === d || !fits(r, d)) return r
+  const key = `${r.id} ${d}`
+  if (!moved.has(key)) moved.set(key, { ...r, dripper: d, writtenFor: r.dripper })
+  return moved.get(key)!
+}
+/** What it is brewed with, by name. */
+export const brewer = (r: Pick<Recipe, 'method' | 'dripper'>) => (r.dripper && r.dripper !== 'other' ? dripper(r.dripper).name : METHOD[r.method].name)
+export { DRIPPERS }
 
 function at(frames: Keyframes, t: number) {
   if (!frames.length || t <= frames[0][0]) return 0
@@ -163,7 +194,7 @@ function at(frames: Keyframes, t: number) {
 }
 
 /** The name as it reads mid-sentence. */
-export const spoken = (r: Recipe) => (r.by ? RECIPES.find((h) => h.id === r.method)!.name.replace(/^P/, 'p') : /^(Pour|Espresso|Cold)/.test(r.name) ? r.name.toLowerCase() : r.name)
+export const spoken = (r: Recipe) => (r.drink ? r.name.toLowerCase() : r.dripper && r.dripper !== 'other' ? `${brewer(r)} brew` : METHOD[r.method].said)
 
 export const pourTarget = (step: Step, ratio: number) => (step.pour ? (step.pour.to === 'bloom' ? 2 / ratio : step.pour.to) : null)
 
@@ -200,7 +231,6 @@ export const one = (n: number) => Math.round(n * 10) / 10
 /** The brew as a line: share of the final weight at each moment. */
 export function profile(r: Recipe, ratio: number): [t: number, share: number][] {
   if (!r.total) return []
-  if (r.method === 'espresso') return [[0, 0], ...r.out]
   const line: [number, number][] = [[0, 0]]
   let have = 0
   for (const s of r.steps) {

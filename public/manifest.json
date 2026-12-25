@@ -1,7 +1,7 @@
 {
   "name": "Brewsome",
   "short_name": "Brewsome",
-  "description": "Brew guides, famous recipes, a guided timer and postcards of your coffee.",
+  "description": "Brew guides, famous recipes, espresso drinks, your own recipes and postcards of your coffee.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffe19a",
@@ -54,8 +54,8 @@
       "url": "./#brew"
     },
     {
-      "name": "Make a postcard",
-      "url": "./#postcard"
+      "name": "Write my own recipe",
+      "url": "./#own"
     },
     {
       "name": "Grind translator",

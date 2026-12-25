@@ -27,7 +27,7 @@
 
 /* Side by side: big screens, and phones held sideways. */
 @custom-variant wide {
-  @media (min-width: 64rem), (orientation: landscape) and (min-width: 40rem) and (max-height: 32rem) { @slot; }
+  @media (min-width: 64rem), (orientation: landscape) and (min-width: 33rem) and (max-height: 32rem) { @slot; }
 }
 @custom-variant short (@media (max-height: 40rem) and (max-width: 63.99rem));
 

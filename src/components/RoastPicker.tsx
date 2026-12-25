@@ -19,7 +19,7 @@ export function RoastPicker({ recipe, value, onChange }: { recipe: Recipe; value
         ))}
       </div>
       <p className="mt-2.5 min-h-12 text-[.95rem] leading-snug" aria-live="polite">
-        {on ? `${on.why} ${recipe.method === 'cold-brew' ? '' : explain(recipe, on.id)}` : 'It is usually on the bag. Pick one and the heat and grind adjust to suit.'}
+        {recipe.own ? (on ? `Written for a ${on.name.toLowerCase()} roast. The heat and grind stay as you set them.` : 'It is usually on the bag. It goes on your recipe and your postcard.') : on ? `${on.why} ${recipe.method === 'cold-brew' ? '' : explain(recipe, on.id)}` : 'It is usually on the bag. Pick one and the heat and grind adjust to suit.'}
         {recipe.method === 'espresso' && on?.id === 'light' && ' Try a longer shot too, about 1 to 2.5.'}
       </p>
     </fieldset>
