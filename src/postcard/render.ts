@@ -2,31 +2,21 @@ import { gridOf, SCATTER } from './collage'
 import { dripper } from '../drippers'
 import { handleOf } from '../people'
 import { body, compose, display, fit, type Words } from './words'
+import { THEMES, type Theme, type ThemeId } from './themes'
 import { roastName } from '../roast'
 import { shortName } from '../grinders'
 import { clock, grams, profile, recipe, type Recipe } from '../recipes'
 import { layers, type Layer } from '../drinks'
-import { linkToEntry, recipeOf } from '../own'
+import { recipeOf } from '../own'
 import type { Entry } from '../useSetup'
 
 // Draws the postcard on a canvas, entirely on the visitor's device.
 export type Format = 'story' | 'post'
 export type Layout = 'postcard' | 'photo' | 'album' | 'print'
-export type Color = keyof typeof COLORS
-export type Design = { format: Format; layout: Layout; color: Color; title: string; message: string; beans: string; from: string; /** Which collage, when there are several photos. */ grid: number }
+export type Design = { format: Format; layout: Layout; theme: ThemeId; title: string; message: string; beans: string; from: string; /** Which collage, when there are several photos. */ grid: number }
 export type Photo = { image: CanvasImageSource; w: number; h: number; /** -1 to 1: which edge shows. */ x: number; y: number; zoom: number }
 
 export const SIZE: Record<Format, [number, number]> = { story: [1080, 1920], post: [1080, 1350] }
-export const COLORS = {
-  marigold: { bg: '#f6b92f', ink: '#35211a', pop: '#fffdf8', name: 'Marigold' },
-  river: { bg: '#bcd8c5', ink: '#35211a', pop: '#f6b92f', name: 'River' },
-  sand: { bg: '#f0dcbb', ink: '#35211a', pop: '#f6b92f', name: 'Sand' },
-  led: { bg: '#b9d9f7', ink: '#35211a', pop: '#ffe19a', name: 'Sky' },
-  coffee: { bg: '#5a3020', ink: '#fff3d6', pop: '#f6b92f', name: 'Coffee' },
-}
-const INK = '#35211a'
-const MILK = '#fffdf8'
-const BUTTER = '#ffe19a'
 export const HANDLE = '@brewsome.coffee'
 export const SITE = 'brewsome.web.app'
 /** Where a photo landed on the card, so it can be tapped and dragged. */
@@ -48,7 +38,7 @@ function tilted(c: C, x: number, y: number, w: number, h: number, deg: number, d
   c.restore()
 }
 
-function paper(c: C, w: number, h: number, fill = MILK) {
+function paper(c: C, w: number, h: number, fill: string) {
   c.save()
   c.shadowColor = 'rgba(53,33,26,.3)'
   c.shadowBlur = 44
@@ -58,7 +48,7 @@ function paper(c: C, w: number, h: number, fill = MILK) {
   c.restore()
 }
 
-function picture(c: C, x: number, y: number, w: number, h: number, photo: Photo | null, art: CanvasImageSource | null, fill: string) {
+function picture(c: C, x: number, y: number, w: number, h: number, photo: Photo | null, art: CanvasImageSource | null, tone: Theme) {
   c.save()
   c.beginPath()
   c.rect(x, y, w, h)
@@ -70,9 +60,9 @@ function picture(c: C, x: number, y: number, w: number, h: number, photo: Photo 
     c.drawImage(photo.image, x + (w - pw) / 2 + (photo.x * (pw - w)) / 2, y + (h - ph) / 2 + (photo.y * (ph - h)) / 2, pw, ph)
   } else {
     // No photo yet: the brewer in front of the sun, as on the site.
-    c.fillStyle = fill
+    c.fillStyle = tone.ground
     c.fillRect(x, y, w, h)
-    c.fillStyle = '#f6b92f'
+    c.fillStyle = tone.sun
     c.beginPath()
     c.arc(x + w / 2, y + h * 0.54, Math.min(w, h) * 0.44, 0, 7)
     c.fill()
@@ -86,9 +76,9 @@ function picture(c: C, x: number, y: number, w: number, h: number, photo: Photo 
 }
 
 /** One photo, or several with a gap between them. */
-function collage(c: C, x: number, y: number, w: number, h: number, photos: Photo[], grid: number, art: CanvasImageSource | null, fill: string, gap: string): Spot[] {
+function collage(c: C, x: number, y: number, w: number, h: number, photos: Photo[], grid: number, art: CanvasImageSource | null, tone: Theme, gap: string): Spot[] {
   if (photos.length < 2) {
-    picture(c, x, y, w, h, photos[0] ?? null, art, fill)
+    picture(c, x, y, w, h, photos[0] ?? null, art, tone)
     return photos.length ? [{ i: 0, x, y, w, h }] : []
   }
   c.fillStyle = gap
@@ -100,12 +90,12 @@ function collage(c: C, x: number, y: number, w: number, h: number, photos: Photo
     const t = y + cy * h + (cy > 0.001 ? g : 0)
     const r = x + (cx + cw) * w - (cx + cw < 0.999 ? g : 0)
     const b = y + (cy + ch) * h - (cy + ch < 0.999 ? g : 0)
-    picture(c, l, t, r - l, b - t, photos[i], art, fill)
+    picture(c, l, t, r - l, b - t, photos[i], art, tone)
     return { i, x: l, y: t, w: r - l, h: b - t }
   })
 }
 
-function stamp(c: C, x: number, y: number, w: number, deg: number, fill: string, art: CanvasImageSource | null) {
+function stamp(c: C, x: number, y: number, w: number, deg: number, tone: Theme, art: CanvasImageSource | null) {
   const h = w * 1.22
   const r = w / 22
   tilted(c, x, y, w, h, deg, () => {
@@ -114,7 +104,7 @@ function stamp(c: C, x: number, y: number, w: number, deg: number, fill: string,
     c.shadowBlur = 10
     c.shadowOffsetY = 4
     // Perforations: bites taken out of the edge.
-    c.fillStyle = MILK
+    c.fillStyle = tone.paper
     c.beginPath()
     c.moveTo(0, 0)
     const side = (len: number, step: (d: number, bite: boolean) => void) => {
@@ -130,13 +120,13 @@ function stamp(c: C, x: number, y: number, w: number, deg: number, fill: string,
     c.fill()
     c.restore()
     const m = w * 0.1
-    c.fillStyle = fill
+    c.fillStyle = tone.stamp
     c.fillRect(m, m, w - m * 2, h - m * 2)
     if (art) {
       const ah = h * 0.6
       c.drawImage(art, w / 2 - (ah * 0.852) / 2, h * 0.13, ah * 0.852, ah)
     }
-    c.fillStyle = INK
+    c.fillStyle = tone.pen
     c.textAlign = 'center'
     c.font = display(w * 0.135)
     c.fillText('brewsome', w / 2, h * 0.86)
@@ -144,12 +134,12 @@ function stamp(c: C, x: number, y: number, w: number, deg: number, fill: string,
   })
 }
 
-function postmark(c: C, x: number, y: number, r: number, date: Date) {
+function postmark(c: C, x: number, y: number, r: number, date: Date, pen: string) {
   c.save()
   c.translate(x, y)
   c.rotate(-0.22)
   c.globalAlpha = 0.72
-  c.strokeStyle = c.fillStyle = INK
+  c.strokeStyle = c.fillStyle = pen
   c.lineWidth = r / 22
   for (const k of [1, 0.7]) {
     c.beginPath()
@@ -180,7 +170,7 @@ function postmark(c: C, x: number, y: number, r: number, date: Date) {
 }
 
 /** The brew drawn as the scale saw it, with each pour's weight and time. */
-function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill: string, ink: string, px: number, art: CanvasImageSource | null = null) {
+function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill: string, ink: string, /** Words on the fill. */ pen: string, px: number, art: CanvasImageSource | null = null) {
   const r = recipeOf(e)
   const line = profile(r, e.ratio)
   c.save()
@@ -201,7 +191,7 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
       if (r.drink.foam) lines.unshift(`${r.drink.foam} cm foam`)
       const left = x + w * 0.56
       const gap = Math.min(px * 1.9, (tall - px) / lines.length)
-      c.fillStyle = ink === COLORS.coffee.ink ? INK : ink
+      c.fillStyle = pen
       lines.forEach((l, i) => {
         fit(c, l, (p) => body(p, 700), Math.min(px * 1.25, gap * 0.8), w * 0.4)
         c.fillText(l, left, top + tall / 2 + (i - (lines.length - 1) / 2) * gap + px * 0.4)
@@ -213,7 +203,7 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
       const text = `${grams(e.coffee)} g in, ${Math.round(e.amount)} g out`
       c.fillStyle = fill
       c.fillRect(x, top, w, tall)
-      c.fillStyle = ink === COLORS.coffee.ink ? INK : ink
+      c.fillStyle = pen
       c.textAlign = 'center'
       fit(c, text, display, px * 1.9, w - 40)
       c.fillText(text, x + w / 2, top + tall / 2 + px * 0.6)
@@ -245,7 +235,7 @@ function chart(c: C, e: Entry, x: number, y: number, w: number, h: number, fill:
   if (!line.length) {
     c.fillStyle = fill
     c.fillRect(x, y + h * 0.35, w, h * 0.65)
-    c.fillStyle = ink
+    c.fillStyle = pen
     fit(c, `${r.time}, no hurry`, display, px * 1.5, w - 40)
     c.fillText(`${r.time}, no hurry`, x + 20, y + h * 0.35 + (h * 0.65 + px) / 2)
     c.restore()
@@ -368,7 +358,9 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
     canvas.height = H
   }
   const c = canvas.getContext('2d')!
-  const tone = COLORS[d.color]
+  const tone: Theme = THEMES[d.theme]
+  const { pen } = tone
+  const faint = `${pen}59`
   const r = recipeOf(e)
   const story = d.format === 'story'
   const date = new Date(e.date)
@@ -378,9 +370,8 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.textBaseline = 'alphabetic'
   c.textAlign = 'left'
-  c.fillStyle = tone.bg
-  c.fillRect(0, 0, W, H)
-  if (back) picture(c, 0, 0, W, H, back, null, tone.bg)
+  if (back) picture(c, 0, 0, W, H, back, null, tone)
+  else tone.scene(c, W, H, d.layout === 'photo' || d.layout === 'print')
   const plate = back ? tone.bg : undefined
   /** Words that sit straight on the card get a sheet of its colour behind them. */
   const sheet = (y: number, h: number) => {
@@ -398,24 +389,24 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
     const ph = story ? 780 : 590
     const py = story ? 215 : 38
     tilted(c, 78, py, 924, ph, -2.2, () => {
-      paper(c, 924, ph)
+      paper(c, 924, ph, tone.paper)
       // The note covers the bottom of the print, so several photos share the part that shows.
       const seen = photos.length > 1 ? (story ? 935 : 560) - py - 26 - 12 : ph - 52
-      spots = collage(c, 26, 26, 924 - 52, seen, photos, d.grid, art, d.color === 'marigold' ? BUTTER : '#fff3d6', MILK).map((s) => ({ ...s, x: s.x + 78, y: s.y + py }))
+      spots = collage(c, 26, 26, 924 - 52, seen, photos, d.grid, art, tone, tone.paper).map((s) => ({ ...s, x: s.x + 78, y: s.y + py }))
     })
     const h = 690
     const y = story ? 935 : 560
     tilted(c, 60, y, 960, h, 1, () => {
-      paper(c, 960, h)
+      paper(c, 960, h, tone.paper)
       const mid = 500
-      c.strokeStyle = 'rgba(53,33,26,.35)'
+      c.strokeStyle = faint
       c.lineWidth = 2.5
       c.beginPath()
       c.moveTo(mid, 46)
       c.lineTo(mid, 474)
       c.stroke()
 
-      c.fillStyle = INK
+      c.fillStyle = pen
       const from = words.from
       const note = compose(c, { ...words, from: '' }, { width: mid - 82, height: (from ? 412 : 470) - 44, title: [44, 76], text: [25, 34] })
       note.paint(46, 44)
@@ -426,19 +417,19 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
         c.fillText(from, 46, 456 + px * 0.25)
       }
 
-      stamp(c, 768, 36, 152, 2, tone.bg === '#5a3020' ? '#f6b92f' : tone.bg, art)
-      postmark(c, 640, 118, 72, date)
+      stamp(c, 768, 36, 152, 2, tone, art)
+      postmark(c, 640, 118, 72, date, pen)
       const list = rows(e)
       const [first, gap, small] = list.length > 5 ? [264, 42, 34] : [278, 49, 38]
       list.forEach(([k, v], i) => {
         const ly = first + i * gap
-        c.strokeStyle = 'rgba(53,33,26,.35)'
+        c.strokeStyle = faint
         c.lineWidth = 2
         c.beginPath()
         c.moveTo(mid + 36, ly + (gap > 45 ? 12 : 9))
         c.lineTo(918, ly + (gap > 45 ? 12 : 9))
         c.stroke()
-        c.fillStyle = INK
+        c.fillStyle = pen
         c.font = body(gap > 45 ? 30 : 28, 500)
         c.fillText(k, mid + 36, ly)
         const value = k === 'Grind' && e.clicks !== null && e.grinder ? `${v}, ${shortName(e.grinder)}` : v
@@ -447,7 +438,7 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
         c.fillText(value, 918, ly)
         c.textAlign = 'left'
       })
-      chart(c, e, 46, 496, 868, 124, '#f6b92f', INK, 28)
+      chart(c, e, 46, 496, 868, 124, tone.accent, pen, pen, 28)
     })
     sign(c, W, story ? 1706 : 1316, tone.ink, plate)
     return { cut, spots }
@@ -459,17 +450,13 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
     const note = compose(c, words, { width: 940, beside: { width: 700, depth: 96 }, height: foot - 44 - (story ? 690 : 460), title: [48, story ? 112 : 96], text: [27, 36] })
     const y = Math.round(Math.min(story ? 1060 : 690, foot - 44 - note.height))
     cut = note.cut
-    spots = collage(c, 0, 0, W, y + (back ? 0 : 4), photos, d.grid, art, d.color === 'marigold' ? BUTTER : '#fff3d6', tone.bg)
-    if (!back) {
-      c.fillStyle = tone.bg
-      c.fillRect(0, y, W, H - y)
-    }
+    spots = collage(c, 0, 0, W, y + (back ? 0 : 4), photos, d.grid, art, tone, tone.bg)
     sheet(y + 14, (story ? 1764 : 1336) - y - 14)
-    stamp(c, 806, y - 150, 200, 5, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
+    stamp(c, 806, y - 150, 200, 5, tone, art)
     c.fillStyle = tone.ink
     note.paint(70, y + 44)
     big(c, e, 70, story ? 1455 : 1000, 940, tone.ink)
-    chart(c, e, 70, story ? 1490 : 1036, 940, story ? 130 : 150, tone.pop, tone.ink, 30)
+    chart(c, e, 70, story ? 1490 : 1036, 940, story ? 130 : 150, tone.pop, tone.ink, pen, 30)
     sign(c, W, story ? 1722 : 1306, tone.ink)
     return { cut, spots }
   }
@@ -485,21 +472,21 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
       const [w, h] = [pw * aw, ph * ah]
       const [x, y] = [ax + px * aw - w / 2, ay + py * ah - h / 2]
       tilted(c, x, y, w, h, deg, () => {
-        paper(c, w, h)
+        paper(c, w, h, tone.paper)
         const m = 20
-        picture(c, m, m, w - m * 2, h - m * 2 - 22, photos[i] ?? null, art, d.color === 'marigold' ? BUTTER : '#fff3d6')
+        picture(c, m, m, w - m * 2, h - m * 2 - 22, photos[i] ?? null, art, tone)
         if (photos[i]) spots.push({ i, x: x + m, y: y + m, w: w - m * 2, h: h - m * 2 - 22 })
       })
     })
     tilted(c, 60, note, 960, card, 0.8, () => {
-      paper(c, 960, card)
-      stamp(c, 790, -46, 140, 6, tone.bg === '#5a3020' ? '#f6b92f' : tone.bg, art)
-      c.fillStyle = INK
+      paper(c, 960, card, tone.paper)
+      stamp(c, 790, -46, 140, 6, tone, art)
+      c.fillStyle = pen
       const text = compose(c, words, { width: 868, beside: { width: 710, depth: 130 }, height: card - (story ? 320 : 284), title: [40, story ? 84 : 62], text: [25, 32] })
       text.paint(46, 34)
       cut = text.cut
-      big(c, e, 46, card - (story ? 196 : 158), 868, INK, story ? 70 : 58)
-      chart(c, e, 46, card - (story ? 178 : 146), 868, story ? 124 : 100, '#f6b92f', INK, story ? 27 : 24)
+      big(c, e, 46, card - (story ? 196 : 158), 868, pen, story ? 70 : 58)
+      chart(c, e, 46, card - (story ? 178 : 146), 868, story ? 124 : 100, tone.accent, pen, pen, story ? 27 : 24)
     })
     sign(c, W, story ? 1722 : 1318, tone.ink, plate)
     return { cut, spots }
@@ -509,12 +496,12 @@ export function draw(canvas: HTMLCanvasElement, d: Design, e: Entry, photos: Pho
   const top = story ? 235 : 56
   sheet(top - 28, (story ? 1744 : 1330) - top + 28)
   c.fillStyle = tone.ink
-  stamp(c, 838, top, 172, 4, d.color === 'marigold' ? '#d3e5d8' : '#f6b92f', art)
+  stamp(c, 838, top, 172, 4, tone, art)
   const base = story ? 1370 : 960
   const note = compose(c, words, { width: 940, beside: { width: 730, depth: 226 }, height: base - top - (story ? 440 : 370), title: [56, story ? 168 : 138], text: [29, 38] })
   note.paint(70, top - 8)
   const ty = top - 8 + note.height
-  chart(c, e, 70, ty + 40, 940, base - ty - 40, tone.pop, tone.ink, 40, art)
+  chart(c, e, 70, ty + 40, 940, base - ty - 40, tone.pop, tone.ink, pen, 40, art)
   big(c, e, 70, story ? 1590 : 1190, 940, tone.ink)
   sign(c, W, story ? 1706 : 1296, tone.ink)
   return { cut: note.cut, spots }
@@ -547,7 +534,6 @@ function big(c: C, e: Entry, x: number, y: number, w: number, ink: string, size 
 
 export function caption(d: Design, e: Entry) {
   const r = recipeOf(e)
-  const link = `https://${SITE}/?${linkToEntry(e)}`
   const list = rows(e).map(([k, v]) => `${k}: ${v}${k === 'Grind' && e.clicks !== null && e.grinder ? ` (${e.grinder})` : ''}`)
   return [
     [d.title.trim() || r.name, beansOf(d, e)].filter(Boolean).join(', '),
@@ -556,7 +542,7 @@ export function caption(d: Design, e: Entry) {
     // Nobody can look your own recipe up, so the caption carries it.
     r.own ? r.steps.map((s) => `${clock(s.at)} ${s.title}${s.pour ? `, to ${Math.round(Number(s.pour.to) * e.amount)} g` : ''}`).join('\n') : '',
     r.by ? `Recipe by ${r.by} (${handleOf(r.by)})` : credit(r),
-    `Brewed with https://${SITE}\nMake the same cup: ${link}`,
+    `Brewed with https://${SITE}`,
     `Shared with ${HANDLE}`,
     `#brewsome #${r.method.replace(/-/g, '')} #homebrew`,
   ].filter(Boolean).join('\n\n')

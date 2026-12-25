@@ -1,3 +1,4 @@
+import { Scene } from './Scene'
 import { useRef } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { SectionHead } from './SectionHead'
@@ -10,8 +11,9 @@ export function About() {
   const imgY = useTransform(scrollYProgress, [0, 1], reduce ? ['0%', '0%'] : ['-10%', '0%'])
 
   return (
-    <section id="about" className="bg-butter py-24 sm:py-32">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
+    <section id="about" className="relative isolate bg-sand py-24 sm:py-32 sm:[@media(max-height:44rem)]:!py-16">
+      <Scene kind="crema" />
+      <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 min-[56rem]:grid-cols-[.8fr_1.2fr] min-[56rem]:gap-24">
         <div ref={ref} className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-3xl bg-ink">
           <motion.img
             src={asset('img-03.jpg')}

@@ -1,6 +1,6 @@
 import { ALL, brewer, fits, inDripper, METHOD, one, pourTarget, recipe, recipesFor, typed, type MethodId, type Recipe } from './recipes'
 import { dripper, DRIPPERS, flow, holds, isDripper, type DripperId } from './drippers'
-import { C40, GRINDERS, microns, steps as clicksAt } from './grinders'
+import { C40, microns, steps as clicksAt } from './grinders'
 import { isRoast, type Roast } from './roast'
 import type { Entry, Tweak } from './useSetup'
 
@@ -251,28 +251,12 @@ export function check(x: unknown): Own | null {
   })
 }
 
-/** A whole recipe in a link: ?my=pour-over&n=Morning&c=20&g=600&t=94&e=195&s=0-50-Bloom_45-120-First pour */
-export function ownQuery(o: Own): Record<string, string> {
-  const steps = o.steps.map((s, i) => `${s.at}-${s.to ?? 'x'}-${s.title.replace(/[_~]/g, ' ')}${s.text?.trim() && s.text.trim() !== sayStep({ ...s, text: '' }, i > 0 && i === lastPour(o)) ? `~${s.text.trim().replace(/[_~]/g, ' ')}` : ''}`).join('_')
-  return { my: o.method, ...(o.dripper && { d: o.dripper }), n: o.name.trim(), c: String(o.coffee), g: String(o.um), t: String(o.heat), e: String(o.total), s: steps, ...(o.roast && { roast: o.roast }), ...(o.from && { o: o.from }) }
-}
+/** Recipes used to be shared as links. Ones already sent still open: ?my=pour-over&n=Morning&c=20&g=600&t=94&e=195&s=0-50-Bloom_45-120-First pour */
 export function fromQuery(q: URLSearchParams): Own | null {
   if (!q.get('my')) return null
   const steps = (q.get('s') ?? '').split('_').map((x) => x.match(/^(\d+)-(\d+|x)-(.*)$/)).filter((m) => m !== null).map((m) => ({ at: Number(m[1]), to: m[2] === 'x' ? null : Number(m[2]), title: m[3].split('~')[0], text: m[3].split('~')[1] }))
   return check({ method: q.get('my'), dripper: q.get('d') ?? undefined, name: q.get('n'), coffee: Number(q.get('c')), um: Number(q.get('g')), heat: Number(q.get('t')), total: Number(q.get('e')), steps, roast: q.get('roast'), from: q.get('o') ?? undefined, shared: true })
 }
-/** Everything in a link that brings someone to this exact brew. */
-export const linkTo = (r: Recipe, amount: number, ratio: number, roast?: Roast | null, /** The visitor's own grind adjustment. Only their own recipes carry it. */ grind = 1) =>
-  new URLSearchParams(r.own ? ownQuery(applyTweak(r.own, { amount, ratio, grind })) : { brew: r.id, amount: String(one(amount)), ratio: String(Math.round(ratio * 100) / 100), ...(r.writtenFor && { with: r.dripper! }), ...(roast && { roast }) }).toString()
-
-/** The link to a logged brew, with the grind it was made with. */
-export function linkToEntry(e: Entry) {
-  // Brews logged before the grind adjustment was kept: read it off the grinder.
-  const g = e.own && e.grind === undefined && e.clicks !== null ? GRINDERS.find((x) => x.name === e.grinder) : undefined
-  const moved = g && e.clicks !== Math.round(clicksAt(e.own!.um, g)) ? microns(e.clicks!, g) / e.own!.um : 1
-  return linkTo(recipeOf(e), e.amount, e.ratio, e.roast, e.grind ?? moved)
-}
-
 // The word for a grind, by size. The edges sit between the settings our recipes call by these names.
 const NAMES: [number, string][] = [[7.5, 'Extra fine'], [14.5, 'Fine'], [18.5, 'Fine to medium'], [24.5, 'Medium-fine'], [27.5, 'Medium'], [29.5, 'Medium-coarse'], [40, 'Coarse'], [Infinity, 'Extra coarse']]
 export const grindName = (um: number) => NAMES.find(([edge]) => clicksAt(um, C40) < edge)![1]

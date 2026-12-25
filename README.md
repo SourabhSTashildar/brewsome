@@ -38,15 +38,18 @@ Add `landscape: true` for a wide picture. Rebuild and redeploy to both targets.
 - `src/roast.ts`: how the roast changes water temperature and grind. An author's own temperatures go in a recipe's `heats`.
 - `src/flavours.ts`: the words on the tasting wheel, which `src/wheel.ts` draws. It is our own wheel. The SCA's is licensed CC BY-NC-ND, so do not copy, alter or watermark that one.
 
-A recipe can be shared as a link: `/?brew=aeropress&amount=220&ratio=14&roast=light`. A visitor's own recipe travels whole in its link (`/?my=pour-over&n=...`), so nothing is stored on a server. Their setup, recipes and brew log stay in their own browser (`localStorage`).
+Recipes are shared as postcards, not links. Links sent by older versions (`/?brew=...` and `/?my=...`) still open. Nothing is stored on a server: a visitor's setup, recipes and brew log stay in their own browser (`localStorage`).
 
 ## Postcards
 
-A postcard is always made from a brew: it is the last step after tasting, or comes from an entry in the log.
+A postcard is the only way to share. It is the last step after tasting, or comes from an entry in the log, or from **Share as a postcard** on any recipe, brewed or not.
 
 `src/postcard/` draws a brew with up to four photos and an optional background picture onto a canvas, sized for an Instagram story (1080x1920) or post (1080x1350).
+`themes.ts` holds the looks: each is a scene drawn in code plus the colours that go with it. Pass `calm` scenes no fine lines, since words sit straight on them.
+
+The site's own backdrops are lighter versions of the same scenes, in `src/components/Scene.tsx`, drawn with CSS and SVG. They stand still for anyone who asks for reduced motion.
 Everything happens on the visitor's device: photos are never uploaded, and finished cards are kept in the browser's IndexedDB.
-Sharing uses the system share sheet. A website cannot tag an account by itself, so the card carries the web address, the copied caption mentions the handle and links to the recipe, and the page explains how to add the mention or collaborator in Instagram.
+Sharing uses the system share sheet. A website cannot tag an account by itself, so the card carries the web address, the copied caption mentions the handle, and the page explains how to add the mention or collaborator in Instagram.
 
 ## App and offline use
 

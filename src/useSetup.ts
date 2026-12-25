@@ -28,7 +28,7 @@ function save(key: string, value: unknown) {
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 export const defaults = (r: Recipe): Tweak => ({ amount: r.amount.start, ratio: r.ratio.start, grind: 1 })
 
-/** Reads ?brew=pour-over&amount=300&ratio=16 from a shared link. */
+/** Reads ?brew=pour-over&amount=300&ratio=16 from a link. The site no longer makes these, but ones already sent still open. */
 function fromLink(): { method: string; dripper?: DripperId; amount: number; ratio: number; roast: Roast | null } | null {
   if (typeof location === 'undefined') return null
   const q = new URLSearchParams(location.search)
@@ -76,9 +76,9 @@ export function useSetup() {
     const d = load<Entry[]>('brewsome.diary', [])
     return Array.isArray(d) ? d.map((e) => (e?.own ? { ...e, own: check(e.own) ?? undefined } : e)).filter((e) => e && (e.own || ALL.some((r) => r.id === e.method))) : []
   })
-  // A shared link applies once. Left in the address bar, a reload would undo later changes.
+  // A link applies once: left in the address bar, a reload would undo later changes. It opens at the recipe.
   useEffect(() => {
-    if (/[?&](brew|my)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash)
+    if (/[?&](brew|my)=/.test(location.search)) history.replaceState(null, '', `${location.pathname}#recipe`)
   }, [])
   useEffect(() => save('brewsome.setup', setup), [setup])
   useEffect(() => save('brewsome.diary', diary), [diary])

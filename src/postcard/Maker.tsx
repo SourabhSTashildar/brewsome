@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { GRIDS, MOST, type Cell } from './collage'
-import { ArrowLeft, AtSign, Check, Copy, Download, Image as Wallpaper, ImagePlus, Link, Send, Trash2, X } from 'lucide-react'
-import { caption, COLORS, draw, HANDLE, loadFonts, SITE, SIZE, type Color, type Design, type Format, type Layout, type Photo, type Spot } from './render'
+import { ArrowLeft, AtSign, Check, Copy, Download, Image as Wallpaper, ImagePlus, Send, Trash2, X } from 'lucide-react'
+import { caption, draw, HANDLE, loadFonts, SIZE, type Design, type Format, type Layout, type Photo, type Spot } from './render'
+import { FIRST, isTheme, swatch, THEMES, type ThemeId } from './themes'
 import { useArt } from './useArt'
 import { canShare, download, fileName, share } from './share'
 import { keep } from './album'
 import { FromField } from './FromField'
 import { rememberHandle, tidyHandle } from './handle'
-import { linkToEntry, recipeOf } from '../own'
+import { recipeOf } from '../own'
 import { insideApp } from '../install'
 import type { Entry } from '../useSetup'
 
@@ -49,17 +50,24 @@ function Thumb({ photo }: { photo: Photo }) {
   return <canvas ref={ref} width={112} height={112} className="size-14 rounded-lg" />
 }
 
+/** What a theme looks like, small. */
+function Swatch({ id }: { id: ThemeId }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => swatch(ref.current!, id), [id])
+  return <canvas ref={ref} width={240} height={240} className="aspect-square w-full rounded-xl" />
+}
+
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="block font-semibold">{label}{children}</label>
 
 function remembered() {
   try {
-    return JSON.parse(localStorage.getItem('brewsome.postcard') ?? '{}') as Partial<Pick<Design, 'format' | 'layout' | 'color' | 'from' | 'grid'>>
+    return JSON.parse(localStorage.getItem('brewsome.postcard') ?? '{}') as Partial<Pick<Design, 'format' | 'layout' | 'theme' | 'from' | 'grid'>>
   } catch {
     return {}
   }
 }
 
-export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+export function Maker({ entry, onSent, onClose }: { entry: Entry; /** Shared or saved, not just looked at. */ onSent: () => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -68,7 +76,7 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
     return {
       format: m.format === 'post' ? 'post' : 'story',
       layout: LAYOUTS.some(([l]) => l === m.layout) ? m.layout! : 'postcard',
-      color: m.color && m.color in COLORS ? m.color : 'marigold',
+      theme: isTheme(m.theme) ? m.theme : FIRST,
       from: typeof m.from === 'string' ? m.from : '', grid: Number.isInteger(m.grid) ? m.grid! : 0,
       title: recipeOf(entry).name, message: entry.notes?.length ? `Tasted ${entry.notes.join(', ').toLowerCase()}.` : '', beans: entry.bean,
     }
@@ -112,9 +120,9 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
   }, [])
 
   useEffect(() => {
-    const { format, layout, color, from, grid } = design
+    const { format, layout, theme, from, grid } = design
     try {
-      localStorage.setItem('brewsome.postcard', JSON.stringify({ format, layout, color, from, grid }))
+      localStorage.setItem('brewsome.postcard', JSON.stringify({ format, layout, theme, from, grid }))
     } catch {
       // Private browsing: it just will not remember the style.
     }
@@ -247,7 +255,15 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
   }
 
   const [w, h] = SIZE[design.format]
+  // What would be lost by closing. Style, theme and name are remembered anyway.
+  const work = [photos.length ? photos : 0, back, edited, design.title, design.message, design.beans]
+  const safe = useRef(work)
+  const settle = () => { safe.current = work }
+  const leave = () => {
+    if (work.every((w, i) => w === safe.current[i]) || confirm('Close this postcard? You have not shared or saved it, so your changes will be lost.')) onClose()
+  }
   const remember = (f: File) => {
+    onSent()
     rememberHandle(tidyHandle(design.from))
     return keep({ id, blob: f, title: design.title.trim() || recipeOf(entry).name, date: new Date().toISOString(), caption: words, width: w, height: h }).then(() => true, () => false)
   }
@@ -257,6 +273,7 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
       const f = await make()
       if (!canShare(f)) return await toHold(f)
       if ((await share(f, words)) === 'cancelled') return
+      settle()
       const kept = await remember(f)
       setStatus(`Sent${kept ? ', and kept in your album' : ''}. Your caption is copied, with ${HANDLE} in it.`)
     } catch {
@@ -265,7 +282,9 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
   }
   /** Shows the picture itself. Written out in full, because some apps will not save a picture that only lives in memory. */
   const toHold = async (f: File) => {
-    setInAlbum(await remember(f))
+    const kept = await remember(f)
+    setInAlbum(kept)
+    if (kept) settle()
     const reader = new FileReader()
     reader.onload = () => setHold(String(reader.result))
     reader.onerror = () => setStatus('That did not work. Try a smaller photo.')
@@ -282,6 +301,7 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
       // Into the album first, so nothing is lost whatever the download does.
       const kept = await remember(f)
       if (!ready) download(f, f.name)
+      settle()
       setTried(true)
       setStatus(`Look in your downloads${kept ? '. It is in your album here too' : ''}. Your caption is copied.`)
     } catch {
@@ -298,15 +318,14 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
     }
   }
   const shareable = typeof File !== 'undefined' && canShare(new File([''], 'a.jpg', { type: 'image/jpeg' }))
-  const link = `https://${SITE}/?${linkToEntry(entry)}`
-  const [gave, setGave] = useState('')
-  const give = async (what: string, text: string) => {
+  const [gave, setGave] = useState(false)
+  const giveName = async () => {
     try {
-      await navigator.clipboard.writeText(text)
-      setGave(what)
-      setTimeout(() => setGave(''), 2000)
+      await navigator.clipboard.writeText(HANDLE)
+      setGave(true)
+      setTimeout(() => setGave(false), 2000)
     } catch {
-      setStatus(`Could not copy. Type ${text} by hand.`)
+      setStatus(`Could not copy. Type ${HANDLE} by hand.`)
     }
   }
 
@@ -319,15 +338,15 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
         if (e.target !== dialog.current) return
         e.preventDefault()
         if (hold) setHold('')
-        else onClose()
+        else leave()
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-milk text-ink"
+      className="edges m-0 h-dvh max-h-none w-screen max-w-none bg-milk text-ink"
     >
       {node}
       <div className="flex h-full flex-col wide:grid wide:grid-cols-[1fr_1.4fr] wide:grid-rows-[auto_minmax(0,1fr)_auto] lg:grid-cols-[1fr_30rem]">
         <header className="flex items-center justify-between gap-4 px-5 pb-2 pt-[max(.75rem,env(safe-area-inset-top))] short:pb-1 short:pt-1 wide:col-start-2 lg:px-8 lg:pt-6">
           <h2 tabIndex={-1} className="outline-none text-3xl lg:text-4xl">Your postcard</h2>
-          <button type="button" className="round" aria-label="Close" onClick={onClose}><X size={20} /></button>
+          <button type="button" className="round" aria-label="Close" onClick={leave}><X size={20} /></button>
         </header>
 
         <div className="grid h-[38dvh] shrink-0 place-items-center bg-sand/70 p-3 wide:col-start-1 wide:row-span-3 wide:row-start-1 wide:h-full lg:p-10">
@@ -405,12 +424,13 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
           </div>
 
           <fieldset>
-            <legend className="font-semibold">Colour</legend>
-            <div className="mt-2 flex gap-3">
-              {(Object.keys(COLORS) as Color[]).map((k) => (
-                <label key={k} title={COLORS[k].name} className="cursor-pointer rounded-full has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-coffee">
-                  <input type="radio" name="colour" className="sr-only" aria-label={COLORS[k].name} checked={k === design.color} onChange={() => set({ color: k })} />
-                  <span className={`grid size-11 place-items-center rounded-full ${k === design.color ? 'ring-2 ring-ink ring-offset-2 ring-offset-milk' : ''}`} style={{ background: COLORS[k].bg, color: COLORS[k].ink }}>{k === design.color && <Check size={18} />}</span>
+            <legend className="font-semibold">Theme</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2.5 min-[40rem]:grid-cols-6">
+              {(Object.keys(THEMES) as ThemeId[]).map((k) => (
+                <label key={k} className="cursor-pointer rounded-2xl p-1 text-center text-sm font-semibold leading-tight has-checked:bg-ink has-checked:text-milk has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-coffee">
+                  <input type="radio" name="theme" className="sr-only" checked={k === design.theme} onChange={() => set({ theme: k })} />
+                  <Swatch id={k} />
+                  <span className="block py-1.5">{THEMES[k].name}</span>
                 </label>
               ))}
             </div>
@@ -432,10 +452,9 @@ export function Maker({ entry, onClose }: { entry: Entry; onClose: () => void })
           </div>
           <div className="rounded-2xl bg-butter p-4">
             <h3 className="font-sans text-lg font-semibold">Tag us in Instagram</h3>
-            <p className="mt-1 leading-snug">{design.format === 'story' ? 'Instagram lets only you add these. In your story, tap the sticker button, choose Mention and paste our name. Choose Link and paste the recipe, so friends can open it.' : `Paste the caption: ${HANDLE} is in it, so we are tagged. To share the post with us, tap Tag people, then Invite collaborators, and paste our name.`}</p>
+            <p className="mt-1 leading-snug">{design.format === 'story' ? 'Instagram lets only you add this. In your story, tap the sticker button, choose Mention and paste our name.' : `Paste the caption: ${HANDLE} is in it, so we are tagged. To share the post with us, tap Tag people, then Invite collaborators, and paste our name.`}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-line !min-h-11 !px-4" onClick={() => give('name', HANDLE)}>{gave === 'name' ? <Check size={17} /> : <AtSign size={17} />} {gave === 'name' ? 'Copied' : 'Copy our name'}</button>
-              <button type="button" className="btn btn-line !min-h-11 !px-4" onClick={() => give('link', link)}>{gave === 'link' ? <Check size={17} /> : <Link size={17} />} {gave === 'link' ? 'Copied' : 'Copy recipe link'}</button>
+              <button type="button" className="btn btn-line !min-h-11 !px-4" onClick={giveName}>{gave ? <Check size={17} /> : <AtSign size={17} />} {gave ? 'Copied' : 'Copy our name'}</button>
             </div>
           </div>
         </div>

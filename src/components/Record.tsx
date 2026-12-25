@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { Check, Image } from 'lucide-react'
 import { Shoutout } from './Shoutout'
 import { TastePad } from './TastePad'
@@ -21,16 +21,17 @@ function Trail({ at }: { at: 1 | 2 }) {
   )
 }
 
-type Props = { bench: Bench; /** Straight from the timer, rather than logged by hand. */ timed: boolean; onPostcard: (e: Entry) => void; onAgain: () => void; onLog: () => void }
+type Props = { bench: Bench; /** Straight from the timer, rather than logged by hand. */ timed: boolean; onPostcard: (e: Entry) => void; onAgain: () => void; onLog: () => void; /** Whether closing now would lose something. */ onUnsaved: (is: boolean) => void }
 
 /** The last step of a brew: how it tasted, what to change, and into the log. */
-export function Record({ bench, timed, onPostcard, onAgain, onLog }: Props) {
+export function Record({ bench, timed, onPostcard, onAgain, onLog, onUnsaved }: Props) {
   const { recipe: r, tweak, grinder, target, heat, roast, diary, current, addEntry, setTweak } = bench
   const [point, setPoint] = useState<Point | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const [bean, setBean] = useState('')
   const [saved, setSaved] = useState<Entry | null>(null)
   const id = useId()
+  useEffect(() => onUnsaved(!saved && (timed || !!point || notes.length > 0 || !!bean.trim())))
   const advice = point && judge(point, r, tweak, grinder, target, heat)
   const changes = !!advice && Object.keys(advice.next).length > 0
   const beans = [...new Set(diary.map((e) => e.bean).filter(Boolean))].slice(0, 12)

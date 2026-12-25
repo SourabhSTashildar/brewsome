@@ -26,7 +26,7 @@ export default function App() {
         </Suspense>
         </>}
       </main>
-      {card && <Suspense><Maker key={card.id} entry={card} onClose={() => setCard(null)} /></Suspense>}
+      {card && <Suspense><Maker key={card.id} entry={card} onSent={() => card.own && bench.finishOwn(card.own.id)} onClose={() => setCard(null)} /></Suspense>}
     </>
   )
 }

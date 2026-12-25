@@ -1,3 +1,4 @@
+import { Scene } from './Scene'
 import { useState } from 'react'
 import { Image, RotateCcw, Trash2 } from 'lucide-react'
 import { Parallax } from './Parallax'
@@ -19,7 +20,8 @@ export function Log({ bench, onPostcard }: { bench: Bench; onPostcard: (e: Entry
     requestAnimationFrame(() => document.getElementById('recipe')?.scrollIntoView())
   }
   return (
-    <section id="log" className="overflow-hidden bg-sand py-16 sm:py-24">
+    <section id="log" className="relative isolate overflow-hidden bg-sand py-16 sm:py-24">
+      <Scene kind="crema" />
       <div className="mx-auto grid max-w-7xl items-start gap-x-16 px-5 sm:px-8 lg:grid-cols-[1fr_14rem]">
         <div>
           <SectionHead title="Your brew log" sub={diary.length ? 'What you brewed, how it tasted and what to change.' : 'Make a recipe, say how it tasted, and it is saved here with what to change next time.'} />

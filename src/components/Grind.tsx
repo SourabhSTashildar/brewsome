@@ -1,3 +1,4 @@
+import { Scene } from './Scene'
 import { useRef, useState, type PointerEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeftRight, Minus, Plus } from 'lucide-react'
@@ -126,7 +127,8 @@ export function Grind({ mine }: { mine: string }) {
   }
 
   return (
-    <section id="grind" className="overflow-hidden bg-river py-20 sm:py-32">
+    <section id="grind" className="relative isolate overflow-hidden bg-river py-20 sm:py-32">
+      <Scene kind="backwater" />
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <SectionHead title="Speak every grinder" tag="The Grind Translator!" sub="Recipe written for a grinder you don't own? Translate its setting to yours." />
 

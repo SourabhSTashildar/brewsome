@@ -1,8 +1,10 @@
+import { Scene } from './Scene'
 import { INSTAGRAM } from '../data'
 
 export function Footer() {
   return (
-    <footer className="overflow-hidden bg-marigold pt-16">
+    <footer className="relative isolate overflow-hidden bg-marigold pt-16">
+      <Scene kind="sunset" sea="100%" />
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 font-semibold sm:px-8">
         <span>© {new Date().getFullYear()} Brewsome, Goa</span>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6">

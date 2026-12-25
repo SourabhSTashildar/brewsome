@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Scene } from './Scene'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Image, Play, Share2, Trash2 } from 'lucide-react'
 import { SectionHead } from './SectionHead'
 import { changed, drop, list, type Kept } from '../postcard/album'
@@ -8,7 +9,8 @@ import type { Bench, Entry } from '../useSetup'
 
 const Preview = lazy(() => import('../postcard/Preview').then((m) => ({ default: m.Preview })))
 
-function Album() {
+/** Every card made on this device, or the samples until there is one. */
+function Album({ samples }: { samples: ReactNode }) {
   const [cards, setCards] = useState<(Kept & { url: string })[]>([])
   const [note, setNote] = useState('')
   useEffect(() => {
@@ -34,7 +36,7 @@ function Album() {
       urls.forEach(URL.revokeObjectURL)
     }
   }, [])
-  if (!cards.length) return null
+  if (!cards.length) return samples
 
   const again = async (k: Kept) => {
     const file = new File([k.blob], fileName(k.title), { type: 'image/jpeg' })
@@ -50,7 +52,7 @@ function Album() {
     }
   }
   return (
-    <div className="mt-16">
+    <div>
       <h3 className="text-4xl sm:text-5xl">Your album</h3>
       <p className="mt-2">{cards.length === 1 ? 'One postcard' : `${cards.length} postcards`}, kept on this device only.</p>
       <p role="status">{note}</p>
@@ -72,7 +74,7 @@ function Album() {
   )
 }
 
-/** What the postcards are and where they come from. One is always made from a brew, never from nothing. */
+/** What the postcards are and where they come from. One is always made from a brew or a recipe, never from nothing. */
 export function Postcard({ bench, onMake }: { bench: Bench; onMake: (e: Entry) => void }) {
   const spot = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false)
@@ -87,12 +89,13 @@ export function Postcard({ bench, onMake }: { bench: Bench; onMake: (e: Entry) =
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sample = useMemo(() => last ?? bench.current(), [last, r.id, r.dripper, tweak.amount, tweak.ratio, clicks, own])
   return (
-    <section id="postcard" className="overflow-hidden bg-marigold py-20 sm:py-32">
+    <section id="postcard" className="relative isolate overflow-hidden bg-marigold py-20 sm:py-32 sm:[@media(max-height:44rem)]:!py-16">
+      <Scene kind="sunset" />
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
+        <div className="grid items-center gap-12 min-[56rem]:grid-cols-[1fr_1.1fr]">
           <div>
             <SectionHead title={'Good cup?\nSend the recipe.'} />
-            <p className="mt-5 max-w-[44ch] text-lg leading-relaxed sm:text-xl">Every brew ends with a postcard: your photo and the exact recipe on one card, so a friend can make the same cup. Post it to Instagram as a story or a post.</p>
+            <p className="mt-5 max-w-[44ch] text-lg leading-relaxed sm:text-xl">Every brew ends with a postcard: your photo and the exact recipe on one card, so a friend can make the same cup. Not brewing today? Send any recipe the same way.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               {last ? (
                 <>
@@ -101,16 +104,15 @@ export function Postcard({ bench, onMake }: { bench: Bench; onMake: (e: Entry) =
                 </>
               ) : (
                 <>
-                  <a href="#brew" className="btn btn-ink !min-h-14 text-lg"><Play size={19} fill="currentColor" /> Brew one first</a>
+                  <a href="#brew" className="btn btn-ink !min-h-14 text-lg"><Play size={19} fill="currentColor" /> Pick a recipe</a>
                   <a href="#own" className="btn btn-line !min-h-14">Write my own recipe</a>
                 </>
               )}
             </div>
             <p className="mt-4 max-w-[44ch]">Made on your device. We never see your photos.</p>
           </div>
-          <div ref={spot} className="min-h-80">{near && <Suspense><Preview entry={sample} /></Suspense>}</div>
+          <div ref={spot} className="min-h-80 min-w-0"><Album samples={near && <Suspense><Preview entry={sample} /></Suspense>} /></div>
         </div>
-        <Album />
       </div>
     </section>
   )

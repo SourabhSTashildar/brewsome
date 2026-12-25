@@ -34,7 +34,8 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
-    el.querySelector<HTMLElement>('[data-main]')?.focus()
+    // iPhones ring anything focused by code, even after a tap. Only a keyboard needs the ring.
+    el.querySelector<HTMLElement>('[data-main]')?.focus(matchMedia('(pointer: coarse)').matches ? { focusVisible: false } : undefined)
     document.documentElement.style.overflow = 'hidden'
     return () => {
       document.documentElement.style.overflow = ''
@@ -122,6 +123,13 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
     jump(nextAt)
     if (wasRunning && nextAt < r.total) setTimeout(() => setRunning(true))
   }
+  /** The brew is over, or something was filled in, and it is not in the log yet. */
+  const unsaved = useRef(false)
+  // The clock is wall time, so it keeps going while this asks.
+  const leave = () => {
+    const ask = !done ? t > 0 && 'Stop this brew? It will not be saved to your log.' : unsaved.current && 'Close without saving? This brew will not be in your log.'
+    if (!ask || confirm(ask)) onClose()
+  }
   const toLog = () => {
     onClose()
     setTimeout(() => document.getElementById('log')?.scrollIntoView())
@@ -143,16 +151,16 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
         // Android's back gesture arrives here.
         e.preventDefault()
         if (running) setRunning(false)
-        else onClose()
+        else leave()
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-butter text-ink"
+      className="edges m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-butter text-ink"
     >
-      <div className="mx-auto flex min-h-full max-w-7xl flex-col px-5 py-4 sm:px-8 sm:py-6">
+      <div className="mx-auto flex min-h-full max-w-7xl flex-col px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 lg:py-6">
         <div className="relative z-10 flex items-center justify-between gap-4">
           <p className="font-semibold">{r.name} <span className="font-normal">{grams(coffee)} g coffee, {Math.round(tweak.amount)} g {r.drink ? 'espresso' : 'water'}</span></p>
           <div className="flex gap-2">
             {!done && <button type="button" className="round" aria-pressed={sound} aria-label="Sound" onClick={() => setSound(!sound)}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>}
-            <button type="button" className="round" aria-label={record ? 'Close' : 'Close guided brew'} onClick={onClose}><X size={20} /></button>
+            <button type="button" className="round" aria-label={record ? 'Close' : 'Close guided brew'} onClick={leave}><X size={20} /></button>
           </div>
         </div>
 
@@ -167,25 +175,25 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
           })}
         </div>}
 
-        {done ? <Record bench={bench} timed={!record} onPostcard={onPostcard} onLog={toLog} onAgain={() => jump(-LEAD_IN)} /> : (
+        {done ? <Record bench={bench} timed={!record} onPostcard={onPostcard} onUnsaved={(is) => { unsaved.current = is }} onLog={toLog} onAgain={() => jump(-LEAD_IN)} /> : (
         <div className="grid flex-1 grid-rows-[minmax(0,1fr)_auto] items-center gap-4 py-4 wide:grid-cols-2 wide:grid-rows-1 lg:gap-16">
-          <div className="relative grid h-full min-h-56 place-items-center wide:min-h-0">
-            <div aria-hidden="true" className="absolute left-1/2 top-1/2 size-[min(80vw,44svh,36rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-marigold lg:size-[min(40vw,36rem)]" />
-            <Brewer kettle milk={r.milk} method={r.method} dripper={r.dripper} state={state} flipped={shown >= (r.flipAt ?? 0)} time={clock(shown)} weight={`${reading} g`} className="relative h-[38svh] w-auto wide:h-[min(78svh,56vw)]" />
+          <div className="relative grid h-full min-h-28 place-items-center max-sm:portrait:[@media(max-height:31rem)]:hidden wide:min-h-0">
+            <div aria-hidden="true" className="absolute left-1/2 top-1/2 size-[min(80vw,44svh,36rem)] max-sm:portrait:size-[clamp(8rem,100svh-28rem,min(80vw,44svh))] -translate-x-1/2 -translate-y-1/2 rounded-full bg-marigold lg:size-[min(40vw,36rem)]" />
+            <Brewer kettle milk={r.milk} method={r.method} dripper={r.dripper} state={state} flipped={shown >= (r.flipAt ?? 0)} time={clock(shown)} weight={`${reading} g`} className="relative h-[38svh] w-auto max-sm:portrait:h-[clamp(7rem,100svh-30rem,38svh)] wide:h-[min(78svh,48vw)]" />
           </div>
 
-          <div className="pb-2">
+          <div>
             {!started ? (
               <>
-                <h2 className="text-5xl sm:text-7xl">Ready?</h2>
-                <p className="mt-4 max-w-[44ch] text-lg leading-relaxed sm:text-xl">{r.prep}{clicks !== null && grinder && ` Grind: ${spoken(clicks, grinder)}.`}{bench.heat !== null && ` Water: ${bench.heatText.toLowerCase().replace('°c', '°C')}.`} You get three seconds to pick up the kettle.</p>
+                <h2 className="text-5xl sm:text-7xl short:text-4xl">Ready?</h2>
+                <p className="mt-4 max-w-[44ch] text-lg leading-relaxed sm:text-xl short:mt-2 short:text-base short:leading-snug">{r.prep}{clicks !== null && grinder && ` Grind: ${spoken(clicks, grinder)}.`}{bench.heat !== null && ` Water: ${bench.heatText.toLowerCase().replace('°c', '°C')}.`} You get three seconds to pick up the kettle.</p>
               </>
             ) : t < 0 ? (
               <h2 className="text-8xl sm:text-9xl" aria-live="assertive">{Math.ceil(-t)}</h2>
             ) : (
               <>
                 <h2 className="text-5xl sm:text-7xl short:text-4xl" aria-live="polite">{step.title}</h2>
-                <p className="mt-3 max-w-[40ch] text-lg leading-snug sm:text-2xl sm:leading-snug short:text-lg">{pourEnds !== null && !pouring ? 'Stop pouring. Let it work.' : step.text}</p>
+                <p className="mt-3 min-h-[2lh] max-w-[40ch] text-lg leading-snug sm:text-2xl sm:leading-snug short:text-lg">{pourEnds !== null && !pouring ? 'Stop pouring. Let it work.' : step.text}</p>
                 <div className="mt-5 min-h-24 sm:min-h-28 short:mt-2 short:min-h-20">
                   {pouring && target !== null ? (
                     <>
@@ -200,14 +208,15 @@ export function BrewAlong({ bench, record, onClose, onPostcard }: { bench: Bench
               </>
             )}
 
-            <div className="mt-5 flex flex-wrap gap-3 sm:mt-7">
+            {/* Stays in reach when a small screen cannot fit the step. Before the start, the words matter more. */}
+            <div className={`${started ? 'sticky bottom-0 z-10 bg-butter' : ''} flex flex-wrap gap-3 pb-2 pt-5 max-[22rem]:flex-nowrap sm:pt-7 short:pt-4`}>
                 <>
-                  <button type="button" data-main className="btn btn-ink !min-h-14 min-w-36 text-lg" onClick={toggle}>
+                  <button type="button" data-main className="btn btn-ink !min-h-14 min-w-36 text-lg max-[22rem]:min-w-0 max-[22rem]:flex-1 max-[22rem]:!px-3" onClick={toggle}>
                     {running ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     {running ? 'Pause' : started ? 'Resume' : 'Start'}
                   </button>
                   {started && t >= 0 && (
-                    <button type="button" className="btn btn-line !min-h-14" onClick={skip}><SkipForward size={19} /> Next step</button>
+                    <button type="button" className="btn btn-line !min-h-14 max-[22rem]:flex-1 max-[22rem]:!px-3" onClick={skip}><SkipForward size={19} /> Next step</button>
                   )}
                 </>
             </div>

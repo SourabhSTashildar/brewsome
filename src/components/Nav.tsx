@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Coffee, NotebookPen, Settings2 } from 'lucide-react'
+import { Coffee, Image, NotebookPen, Settings2 } from 'lucide-react'
 import { Bean } from './Bean'
 import { AddButton } from './Install'
 import { INSTAGRAM } from '../data'
@@ -7,6 +7,7 @@ import { INSTAGRAM } from '../data'
 const LINKS = [
   ['Brew', '#brew', Coffee],
   ['Log', '#log', NotebookPen],
+  ['Postcards', '#postcard', Image],
   ['Grind', '#grind', Settings2],
 ] as const
 
@@ -31,7 +32,7 @@ export function Nav({ ready }: { ready: boolean }) {
   const active = useActive(ready)
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 bg-milk pt-[env(safe-area-inset-top)]">
+      <header className="edges fixed inset-x-0 top-0 z-50 bg-milk pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-5 max-[22.5rem]:px-4 sm:px-8 lg:h-16">
           <a href="#top" className="flex min-h-11 items-center gap-2" aria-label="Brewsome home">
             <Bean className="size-6 text-coffee" />
@@ -51,8 +52,8 @@ export function Nav({ ready }: { ready: boolean }) {
       </header>
 
       {/* Phones and tablets: tabs within reach of a thumb, like an app. */}
-      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/15 bg-milk pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <div className="mx-auto grid h-15 max-w-xl grid-cols-3">
+      <nav aria-label="Sections" className="edges fixed inset-x-0 bottom-0 z-40 border-t border-ink/15 bg-milk pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <div className="mx-auto grid h-15 max-w-xl grid-cols-4">
           {LINKS.map(([label, href, Icon]) => {
             const on = active === href
             return (

@@ -1,3 +1,4 @@
+import { Scene } from './Scene'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Brewer } from './Brewer'
 import { brewAt, clock, RECIPES } from '../recipes'
@@ -50,7 +51,8 @@ export function Hero() {
       className={reduce ? 'relative bg-butter' : 'relative h-[210svh] bg-butter'}
       onPointerMove={(e) => e.pointerType === 'mouse' && e.currentTarget.style.setProperty('--mx', (e.clientX / innerWidth - 0.5).toFixed(3))}
     >
-      <div className="sticky top-0 flex h-svh min-h-[30rem] wide:min-h-0 flex-col overflow-hidden pt-[calc(4.75rem+env(safe-area-inset-top))] pb-(--tabs) sm:pt-24 lg:pt-16 short:!pt-[calc(4rem+env(safe-area-inset-top))]">
+      <div className="edges sticky top-0 isolate flex h-svh min-h-[30rem] wide:min-h-0 flex-col overflow-hidden pt-[calc(4.75rem+env(safe-area-inset-top))] pb-(--tabs) sm:pt-24 lg:pt-16 short:!pt-[calc(4rem+env(safe-area-inset-top))]">
+        <Scene kind="morning" />
         <div className="mx-auto grid w-full max-w-7xl flex-1 grid-rows-[auto_1fr] px-5 sm:px-8 wide:grid-cols-[1.1fr_.9fr] wide:grid-rows-1 wide:items-center">
           <div style={reduce ? undefined : { transform: 'translate3d(0, calc(var(--p, 0) * var(--lift) * -1), 0)' }} className="relative z-10 [--lift:6px] lg:[--lift:14px]">
             <h1 className="text-[clamp(3.6rem,min(11.5vw,18svh),11rem)] short:text-[clamp(3.2rem,min(11.5vw,17svh),6rem)] leading-[.86] tracking-[-.025em]">

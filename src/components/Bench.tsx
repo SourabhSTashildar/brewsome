@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Check, NotebookPen, Pencil, PenLine, Play, Plus, RotateCcw, Search, Share2, Trash2 } from 'lucide-react'
+import { Check, Image, NotebookPen, Pencil, PenLine, Play, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { Brewer } from './Brewer'
 import { DripperPicker } from './DripperPicker'
 import { Editor } from './Editor'
@@ -12,7 +12,7 @@ import { SectionHead } from './SectionHead'
 import { Shoutout } from './Shoutout'
 import { Stepper } from './Stepper'
 import { Steps } from './Steps'
-import { LIMIT, linkTo, nameOf, POURED, problems, rangeOf, strengths, type Own } from '../own'
+import { LIMIT, nameOf, POURED, problems, rangeOf, strengths, type Own } from '../own'
 import { dripper } from '../drippers'
 import { ALL, brewAt, brewer, CLASSICS, DOSE, DRINKS, DRIPPERS, grams, inDripper, METHOD, one, RECIPES, recipesFor, withRatio, type MethodId, type Recipe } from '../recipes'
 import { microns, reading, spoken, steps, turns, typedReading, unit } from '../grinders'
@@ -31,37 +31,6 @@ function strength(r: Recipe, ratio: number) {
 
 function readyAt(hours: number) {
   return new Date(Date.now() + hours * 3600_000).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })
-}
-
-function ShareButton({ bench }: { bench: BenchState }) {
-  const [said, setSaid] = useState('')
-  const { recipe: r, tweak } = bench
-  const shared = () => bench.own && bench.finishOwn(bench.own.id)
-  const share = async () => {
-    const url = new URL(location.href)
-    url.search = linkTo(r, tweak.amount, tweak.ratio, bench.roast, tweak.grind)
-    url.hash = 'brew'
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: `${r.name} on Brewsome`, url: url.href })
-        shared()
-        return
-      }
-      await navigator.clipboard.writeText(url.href)
-      setSaid('Link copied')
-      shared()
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-      setSaid('Could not copy')
-    }
-    setTimeout(() => setSaid(''), 2500)
-  }
-  return (
-    <button type="button" className="btn btn-line" onClick={share}>
-      {said === 'Link copied' ? <Check size={18} /> : <Share2 size={18} />}
-      <span aria-live="polite">{said || 'Share recipe'}</span>
-    </button>
-  )
 }
 
 /** What happens here, in three lines, so nobody has to guess what to press first. */
@@ -317,12 +286,12 @@ export function Bench({ bench, onPostcard }: { bench: BenchState; onPostcard: (e
             {espresso && <DialIn />}
             <div className="mt-6 flex flex-wrap gap-3">
               {own && (!wip || wip.id === own.id) && <button type="button" className="btn btn-ink" onClick={() => { editOwn((o) => o); setWriting(own.id); toRecipe() }}><PenLine size={18} /> Edit recipe</button>}
-              <ShareButton bench={bench} />
+              <button type="button" className="btn btn-line" onClick={() => onPostcard(bench.current())}><Image size={18} /> Share as a postcard</button>
               {start === 'guide' && <button type="button" className="btn btn-line" onClick={() => setBrewing('record')}><NotebookPen size={18} /> Already brewed it</button>}
               {!own && POURED.includes(r.method) && <button type="button" className="btn btn-line" onClick={makeMine}><PenLine size={18} /> Make it my own</button>}
               {own && own.id !== wip?.id && <button type="button" className="btn btn-line" onClick={() => confirm(`Delete ${r.name}? Brews you logged with it stay in your log.`) && dropOwn(own.id)}><Trash2 size={18} /> Delete</button>}
             </div>
-            {own && own.id === wip?.id && <p className="mt-5 text-[.95rem] leading-relaxed">Brew it or share it to finish. After that you can write another one.</p>}
+            {own && own.id === wip?.id && <p className="mt-5 text-[.95rem] leading-relaxed">Brew it, or share it as a postcard, to finish. After that you can write another one.</p>}
             {r.source && <p className="mt-5 text-[.95rem]">Recipe published by <a href={r.source.url} target="_blank" rel="noopener" className="font-semibold underline underline-offset-4">{r.source.name}</a>.{r.by && <> Shout-out to <Shoutout to={r.by} className="!inline !min-h-0 !break-normal" /> for sharing it.</>}</p>}
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { Scene } from './Scene'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Ellipsis, EllipsisVertical, ExternalLink, Plus, Share, SquarePlus, X } from 'lucide-react'
 import { SectionHead } from './SectionHead'
@@ -99,8 +100,9 @@ export function Install() {
   if (state === 'installed') return null
   const phone = /ios|android/.test(place())
   return (
-    <section id="install" className="bg-sand py-20 sm:py-28">
-      <div className="mx-auto grid max-w-7xl items-end gap-8 px-5 sm:px-8 lg:grid-cols-[1.3fr_1fr] lg:gap-20">
+    <section id="install" className="relative isolate bg-[#cfe3f6] py-20 sm:py-28">
+      <Scene kind="sky" />
+      <div className="mx-auto grid max-w-7xl items-end gap-8 px-5 sm:px-8 min-[56rem]:grid-cols-[1.3fr_1fr] min-[56rem]:gap-20">
         <SectionHead title="Keep it by the kettle" sub="Brewsome opens like any other app, full screen, and the guides, timer and postcards work without internet." />
         <div>
           <AddButton className="btn btn-ink !min-h-16 w-full text-lg sm:w-auto sm:!px-8"><SquarePlus size={21} /> {phone ? 'Add to Home Screen' : 'Add to this computer'}</AddButton>

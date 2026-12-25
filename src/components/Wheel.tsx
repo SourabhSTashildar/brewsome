@@ -47,8 +47,8 @@ export function Wheel() {
     setNote('Saved to your downloads.')
   }
   return (
-    <section id="wheel" className="bg-butter py-20 sm:py-28">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
+    <section id="wheel" className="bg-butter py-20 sm:py-28 sm:[@media(max-height:44rem)]:!py-16">
+      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-8 min-[56rem]:grid-cols-[1fr_1.1fr] min-[56rem]:gap-20">
         <div>
           <SectionHead title={'Put a name\nto the taste'} sub="Fruity or nutty? Which fruit? Start with the big word in the middle, then move outwards until one fits. There are no wrong answers." />
           <button type="button" className="btn btn-ink mt-7 !min-h-14 text-lg" onClick={save}><Download size={20} /> Save the wheel</button>

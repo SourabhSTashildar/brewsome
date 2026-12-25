@@ -22,9 +22,9 @@ export function Preview({ entry, mine = false }: { entry: Entry; /** This brew w
   }, [mine])
   useEffect(() => {
     if (!fonts) return
-    const base: Design = { format: 'post', layout: 'postcard', color: 'river', title: recipeOf(entry).name, message: !mine ? 'Rain on the roof, nowhere to be. Best cup this week.' : entry.notes?.length ? `Tasted ${entry.notes.join(', ').toLowerCase()}.` : '', beans: entry.bean, grid: 0, from: mine ? '' : 'You' }
+    const base: Design = { format: 'post', layout: 'postcard', theme: 'sky', title: recipeOf(entry).name, message: !mine ? 'Rain on the roof, nowhere to be. Best cup this week.' : entry.notes?.length ? `Tasted ${entry.notes.join(', ').toLowerCase()}.` : '', beans: entry.bean, grid: 0, from: mine ? '' : 'You' }
     if (post.current) draw(post.current, base, entry, photo ? [photo] : [], art)
-    if (story.current) draw(story.current, { ...base, format: 'story', layout: 'print', color: 'sand' }, entry, [], art)
+    if (story.current) draw(story.current, { ...base, format: 'story', layout: 'print', theme: 'crema' }, entry, [], art)
   }, [entry, mine, photo, art, fonts])
   return (
     <div className="relative mx-auto aspect-[10/11] w-full max-w-[34rem]" role="img" aria-label={`Two sample postcards for ${recipeOf(entry).name}`}>
